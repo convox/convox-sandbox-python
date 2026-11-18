@@ -1,0 +1,1920 @@
+openapi: 3.1.0
+info:
+  title: Convox Sandboxes API
+  version: 1.0.0
+  description: |
+    Isolated Linux sandboxes on Convox Cloud machines and customer racks. Authenticate with a Convox deploy key
+    that has a role granting sandbox access, sent as the X-Deploy-Token header. Deploy keys without a role get
+    403 roleless_deploy_key. Every error uses the Error envelope.
+servers:
+  - url: https://console.convox.com
+security:
+  - deployKey: []
+paths:
+  /apis/v1/sandboxes:
+    post:
+      operationId: createSandbox
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSandboxRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/Sandbox" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listSandboxes
+      parameters:
+        - { name: labels, in: query, schema: { type: string }, description: JSON object or comma-separated k=v pairs }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: A page of sandboxes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SandboxList" }
+  /apis/v1/sandboxes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    get:
+      operationId: getSandbox
+      responses:
+        "200": { $ref: "#/components/responses/Sandbox" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteSandbox
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/Sandbox" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/start:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: startSandbox
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202": { $ref: "#/components/responses/Sandbox" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: stopSandbox
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202": { $ref: "#/components/responses/Sandbox" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: archiveSandbox
+      description: >-
+        Moves a stopped sandbox's persistent volume to object storage. A sandbox without a volume already keeps
+        its workspace in object storage while stopped, so archiving it changes nothing.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202": { $ref: "#/components/responses/Sandbox" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/labels:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    put:
+      operationId: setSandboxLabels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [labels]
+              properties:
+                labels: { type: object, additionalProperties: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Sandbox" }
+  /apis/v1/sandboxes/{id}/autostop:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    put:
+      operationId: setSandboxAutostop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IntervalRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Sandbox" }
+  /apis/v1/sandboxes/{id}/autodelete:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    put:
+      operationId: setSandboxAutodelete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IntervalRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Sandbox" }
+  /apis/v1/sandboxes/{id}/toolbox/process/execute:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: executeCommand
+      description: |
+        Runs a command with stderr merged into stdout. A non-zero exit is data, never an error. With
+        Accept: application/x-ndjson the response streams ExecuteEvent lines, with a heartbeat every 15s.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExecuteRequest" }
+      responses:
+        "200":
+          description: The command finished or timed out
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExecuteResponse" }
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/ExecuteEvent" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/process/code-run:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: codeRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodeRunRequest" }
+      responses:
+        "200":
+          description: The code finished or timed out
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeRunResponse" }
+  /apis/v1/sandboxes/{id}/toolbox/files:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Path"
+    get:
+      operationId: listFiles
+      responses:
+        "200":
+          description: Directory entries
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/FileInfo" } }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteFile
+      parameters:
+        - { name: recursive, in: query, schema: { type: boolean } }
+      responses:
+        "200": { $ref: "#/components/responses/PathResult" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/files/info:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Path"
+    get:
+      operationId: getFileInfo
+      responses:
+        "200":
+          description: One entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileInfo" }
+  /apis/v1/sandboxes/{id}/toolbox/files/download:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Path"
+    get:
+      operationId: downloadFile
+      responses:
+        "200":
+          description: File contents
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/files/upload:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Path"
+      - { name: mode, in: query, schema: { type: string, pattern: "^[0-7]{3,4}$" } }
+    put:
+      operationId: uploadFile
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Written
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, size]
+                properties:
+                  path: { type: string }
+                  size: { type: integer }
+  /apis/v1/sandboxes/{id}/toolbox/files/bulk-upload:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: bulkUpload
+      description: A tar whose member names are absolute sandbox paths. Parents are created; modes are kept.
+      requestBody:
+        required: true
+        content:
+          application/x-tar:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: One result per member, in order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: array, items: { $ref: "#/components/schemas/UploadResult" } }
+  /apis/v1/sandboxes/{id}/toolbox/files/bulk-download:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: bulkDownload
+      description: A tar whose first member is .convox/manifest.json (ManifestEntry[] in request order).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paths]
+              properties:
+                paths: { type: array, items: { type: string }, minItems: 1, maxItems: 1000 }
+      responses:
+        "200":
+          description: Tar stream
+          content:
+            application/x-tar:
+              schema: { type: string, format: binary }
+  /apis/v1/sandboxes/{id}/toolbox/files/find:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Path"
+      - { name: pattern, in: query, required: true, schema: { type: string } }
+    get:
+      operationId: findInFiles
+      responses:
+        "200":
+          description: Matching lines
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Match" } }
+  /apis/v1/sandboxes/{id}/toolbox/files/search:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Path"
+      - { name: pattern, in: query, required: true, schema: { type: string } }
+    get:
+      operationId: searchFiles
+      responses:
+        "200":
+          description: Paths whose name matches the glob
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files: { type: array, items: { type: string } }
+  /apis/v1/sandboxes/{id}/toolbox/files/folder:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path]
+              properties:
+                path: { type: string }
+                mode: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/PathResult" }
+  /apis/v1/sandboxes/{id}/toolbox/files/move:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: moveFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source, destination]
+              properties:
+                source: { type: string }
+                destination: { type: string }
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, destination]
+                properties:
+                  source: { type: string }
+                  destination: { type: string }
+  /apis/v1/sandboxes/{id}/toolbox/files/permissions:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: setFilePermissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path]
+              properties:
+                path: { type: string }
+                mode: { type: string }
+                owner: { type: string }
+                group: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/PathResult" }
+  /apis/v1/sandboxes/{id}/toolbox/files/replace:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: replaceInFiles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [files, pattern, new_value]
+              properties:
+                files: { type: array, items: { type: string } }
+                pattern: { type: string }
+                new_value: { type: string }
+      responses:
+        "200":
+          description: One result per file
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReplaceResult" } }
+  /apis/v1/sandboxes/{id}/toolbox/process/session:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: createSession
+      description: Sessions need the sandbox agent (Convox built-in images); otherwise 400 requires_sandbox_agent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session_id]
+              properties:
+                session_id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
+      responses:
+        "201": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listSessions
+      responses:
+        "200":
+          description: Sessions
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Session" } }
+  /apis/v1/sandboxes/{id}/toolbox/process/session/{sid}:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/SessionId"
+    get:
+      operationId: getSession
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteSession
+      responses:
+        "200":
+          description: Deleted; running commands are killed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session_id]
+                properties:
+                  session_id: { type: string }
+  /apis/v1/sandboxes/{id}/toolbox/process/session/{sid}/exec:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/SessionId"
+    post:
+      operationId: executeSessionCommand
+      description: Runs a command in the session. The working directory and exported variables carry over to the next command.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionExecuteRequest" }
+      responses:
+        "200":
+          description: The finished command, or only cmd_id when run_async is set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionExecuteResponse" }
+  /apis/v1/sandboxes/{id}/toolbox/process/session/{sid}/command/{cid}:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/CommandId"
+    get:
+      operationId: getSessionCommand
+      responses:
+        "200":
+          description: The command; exit_code is null while it runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionCommand" }
+  /apis/v1/sandboxes/{id}/toolbox/process/session/{sid}/command/{cid}/logs:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/CommandId"
+      - { name: follow, in: query, schema: { type: boolean }, description: Stream until the command exits }
+    get:
+      operationId: getSessionCommandLogs
+      responses:
+        "200":
+          description: Merged stdout and stderr (the last 10 MiB)
+          content:
+            text/plain:
+              schema: { type: string }
+  /apis/v1/sandboxes/{id}/toolbox/process/session/{sid}/command/{cid}/input:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/CommandId"
+    post:
+      operationId: sendSessionCommandInput
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: { type: string }
+      responses:
+        "200":
+          description: Written to the command's stdin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cmd_id]
+                properties:
+                  cmd_id: { type: string }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/process/pty:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: createPtySession
+      description: Starts a terminal. Needs the sandbox agent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: { type: string }
+                cwd: { type: string }
+                envs: { type: object, additionalProperties: { type: string } }
+                cols: { type: integer }
+                rows: { type: integer }
+                command: { type: array, items: { type: string }, description: Defaults to the user's login shell }
+      responses:
+        "201":
+          description: The terminal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PtySession" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listPtySessions
+      responses:
+        "200":
+          description: The sandbox's terminals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PtySession" }
+  /apis/v1/sandboxes/{id}/toolbox/process/pty/{ptyId}:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/PtyId"
+    get:
+      operationId: getPtySession
+      responses:
+        "200":
+          description: The terminal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PtySession" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: killPtySession
+      responses:
+        "200":
+          description: The terminal was killed and removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/process/pty/{ptyId}/resize:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/PtyId"
+    post:
+      operationId: resizePtySession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cols, rows]
+              properties:
+                cols: { type: integer }
+                rows: { type: integer }
+      responses:
+        "200":
+          description: The resized terminal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PtySession" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/process/pty/{ptyId}/connect:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/PtyId"
+    get:
+      operationId: connectPtySession
+      description: >-
+        Websocket. Binary frames carry terminal bytes both ways, starting with the terminal's recent output. When
+        the terminal exits the server sends the text frame {"type":"exit","exit_code":n} and closes. Requests
+        with an Origin header are refused.
+      responses:
+        "101": { description: Switching to the websocket protocol }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/metrics:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getSandboxMetrics
+      description: >-
+        CPU, memory and disk use, sampled over 200 ms. Needs the sandbox agent. In OpenTelemetry terms the fields are
+        convox.sandbox.cpu.utilization, convox.sandbox.memory.usage and so on.
+      responses:
+        "200":
+          description: Resource use
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SandboxMetrics" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/clone:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: gitClone
+      description: Clones a repository. Credentials are used for this call only and are never stored or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [url, path]
+              properties:
+                url: { type: string }
+                path: { type: string }
+                branch: { type: string }
+                commit_id: { type: string }
+                username: { type: string }
+                password: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/GitPath" }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/status:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - { name: path, in: query, required: true, schema: { type: string } }
+    get:
+      operationId: gitStatus
+      responses:
+        "200":
+          description: The repository's status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GitStatus" }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/add:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: gitAdd
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path]
+              properties:
+                path: { type: string }
+                files: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: Staged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/commit:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: gitCommit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path, message, author, email]
+              properties:
+                path: { type: string }
+                message: { type: string }
+                author: { type: string }
+                email: { type: string }
+                allow_empty: { type: boolean }
+      responses:
+        "200":
+          description: The new commit
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sha]
+                properties:
+                  sha: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/push:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: gitPush
+      description: Pushes the current branch, setting its upstream on origin when it has none.
+      requestBody: { $ref: "#/components/requestBodies/GitRemote" }
+      responses:
+        "200": { $ref: "#/components/responses/GitPath" }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/pull:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: gitPull
+      requestBody: { $ref: "#/components/requestBodies/GitRemote" }
+      responses:
+        "200": { $ref: "#/components/responses/GitPath" }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/checkout:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: gitCheckout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path, branch]
+              properties:
+                path: { type: string }
+                branch: { type: string }
+      responses:
+        "200":
+          description: Checked out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branch]
+                properties:
+                  branch: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/toolbox/git/branches:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    get:
+      operationId: gitListBranches
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Local branches
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branches]
+                properties:
+                  branches: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: gitCreateBranch
+      requestBody: { $ref: "#/components/requestBodies/GitBranch" }
+      responses:
+        "200": { $ref: "#/components/responses/GitBranch" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: gitDeleteBranch
+      requestBody: { $ref: "#/components/requestBodies/GitBranch" }
+      responses:
+        "200": { $ref: "#/components/responses/GitBranch" }
+        "400": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/ports/{port}/preview-url:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Port"
+    get:
+      operationId: getPreviewLink
+      description: >-
+        The URL that reaches the port, and the token to send in the X-Convox-Preview-Token header. Public sandboxes
+        need no token. Needs the sandbox agent.
+      responses:
+        "200":
+          description: The preview link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, token, port]
+                properties:
+                  url: { type: string }
+                  token: { type: string }
+                  port: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/ports/{port}/signed-preview-url:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Port"
+    post:
+      operationId: createSignedPreviewUrl
+      description: A URL that reaches the port without a header until it expires or is revoked.
+      parameters:
+        - { name: expires_in_seconds, in: query, schema: { type: integer, minimum: 1, maximum: 86400, default: 60 } }
+      responses:
+        "200":
+          description: The signed URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, token, port, expires_at]
+                properties:
+                  url: { type: string }
+                  token: { type: string }
+                  port: { type: integer }
+                  expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/ports/{port}/signed-preview-url/{token}:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - $ref: "#/components/parameters/Port"
+      - { name: token, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: expireSignedPreviewUrl
+      description: Revokes a signed URL. Revoking one that has already expired is not an error.
+      responses:
+        "200":
+          description: Revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, port]
+                properties:
+                  token: { type: string }
+                  port: { type: integer }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/ssh-access:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: createSshAccess
+      description: >-
+        Installs a public key in the sandbox and returns a token that opens an SSH tunnel to it. Without a
+        public_key, a key pair is generated and private_key is returned this once. Needs the sandbox agent and
+        openssh-server in the image.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                public_key: { type: string }
+                expires_in_minutes: { type: integer, minimum: 1, maximum: 1440, default: 60 }
+      responses:
+        "200":
+          description: The access token and how to use it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, sandbox_id, expires_at, user, proxy, command]
+                properties:
+                  token: { type: string }
+                  sandbox_id: { type: string }
+                  expires_at: { type: string, format: date-time }
+                  user: { type: string }
+                  proxy: { type: string, description: The ssh ProxyCommand }
+                  command: { type: string }
+                  private_key: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/ssh-access/{token}:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: validateSshAccess
+      responses:
+        "200":
+          description: Whether the token still opens the sandbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valid]
+                properties:
+                  valid: { type: boolean }
+                  expires_at: { type: string, format: date-time }
+    delete:
+      operationId: revokeSshAccess
+      description: Revokes a token. Tunnels already open stay open until they close.
+      responses:
+        "200":
+          description: Revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: { type: string }
+  /apis/v1/sandboxes/{id}/ssh:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    get:
+      operationId: sshTunnel
+      security: []
+      description: >-
+        Websocket tunnel to the sandbox's sshd, authenticated by the SSH access token in the X-Convox-Ssh-Token
+        header or the token query parameter instead of a deploy key. Binary frames carry the TCP stream.
+        `convox sandbox proxy` uses it as an ssh ProxyCommand.
+      parameters:
+        - { name: token, in: query, schema: { type: string } }
+      responses:
+        "101": { description: Switching to the websocket protocol }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/terminal:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    get:
+      operationId: consoleTerminal
+      security: []
+      description: >-
+        The console UI's terminal websocket, opened with a single-use ticket from the console's GraphQL API rather
+        than a deploy key. Binary frames carry keystrokes and output; a text frame
+        {"type":"resize","cols":n,"rows":n} resizes the terminal. Not for SDK use.
+      parameters:
+        - { name: ticket, in: query, required: true, schema: { type: string } }
+        - { name: cols, in: query, schema: { type: integer } }
+        - { name: rows, in: query, schema: { type: integer } }
+      responses:
+        "101": { description: Switching to the websocket protocol }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/sandboxes/{id}/snapshot:
+    parameters:
+      - $ref: "#/components/parameters/SandboxId"
+    post:
+      operationId: snapshotSandboxFilesystem
+      description: Archives a started sandbox's HOME as a file-system snapshot. New sandboxes from it start with those files.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201": { $ref: "#/components/responses/Snapshot" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /apis/v1/snapshots:
+    post:
+      operationId: createSnapshot
+      description: Registers a registry image as a snapshot. It needs no build.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, image]
+              properties:
+                name: { type: string }
+                image: { type: string, description: Pinned tag or digest }
+      responses:
+        "201": { $ref: "#/components/responses/Snapshot" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listSnapshots
+      responses:
+        "200":
+          description: Built-in snapshots, then the organization's
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Snapshot" } }
+  /apis/v1/snapshots/build:
+    post:
+      operationId: buildSnapshot
+      description: |
+        Stores a build context on a target and builds it there in the background. The body is a gzipped tar with a
+        Dockerfile at its root. Other targets build the snapshot the first time a sandbox there uses it.
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string } }
+        - { name: target, in: query, schema: { type: string } }
+        - { name: agent, in: query, schema: { type: boolean }, description: The image carries sandboxd at /opt/convox/bin/sandboxd }
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: { type: string, format: binary }
+      responses:
+        "201": { $ref: "#/components/responses/Snapshot" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+  /apis/v1/snapshots/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SnapshotId"
+    get:
+      operationId: getSnapshot
+      responses:
+        "200": { $ref: "#/components/responses/Snapshot" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteSnapshot
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/Snapshot" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/snapshots/{id}/logs:
+    parameters:
+      - $ref: "#/components/parameters/SnapshotId"
+    get:
+      operationId: getSnapshotBuildLogs
+      description: Streams a target's build log until the build ends. Defaults to the target the snapshot was built on.
+      parameters:
+        - { name: target, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The build log
+          content:
+            text/plain:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/warm-pools:
+    post:
+      operationId: createWarmPool
+      description: |
+        Keeps min sandboxes started and unclaimed on a target, for one snapshot and size. A create with the same
+        target, snapshot and resources and no env_vars claims one and returns it already started.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateWarmPoolRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/WarmPool" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listWarmPools
+      responses:
+        "200":
+          description: The organization's warm pools
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/WarmPool" } }
+  /apis/v1/warm-pools/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getWarmPool
+      responses:
+        "200": { $ref: "#/components/responses/WarmPool" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateWarmPool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                min: { type: integer, minimum: 0 }
+                max: { type: integer, minimum: 1 }
+                max_age_minutes: { type: integer, minimum: 10 }
+      responses:
+        "200": { $ref: "#/components/responses/WarmPool" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteWarmPool
+      description: Deletes the pool and stops its unclaimed sandboxes. Claimed sandboxes are unaffected.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/WarmPool" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/targets:
+    get:
+      operationId: listTargets
+      responses:
+        "200":
+          description: Cloud machines and enabled racks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Target" } }
+  /apis/v1/webhooks:
+    post:
+      operationId: createWebhook
+      description: >-
+        Registers an HTTPS endpoint for sandbox and snapshot events. The signing secret is returned only here.
+        Each delivery carries X-Convox-Signature "t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>".
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookRequest" }
+      responses:
+        "201":
+          description: The webhook, with its secret
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listWebhooks
+      responses:
+        "200":
+          description: The organization's webhooks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Webhook" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/webhooks/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getWebhook
+      responses:
+        "200": { $ref: "#/components/responses/Webhook" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Webhook" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteWebhook
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/Webhook" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/webhooks/{id}/test:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: testWebhook
+      description: Sends a webhook.test event now and returns the delivery.
+      responses:
+        "200": { $ref: "#/components/responses/WebhookDelivery" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /apis/v1/webhooks/{id}/deliveries:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listWebhookDeliveries
+      description: The webhook's latest 100 deliveries, newest first. Deliveries are kept for 30 days.
+      responses:
+        "200":
+          description: Deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/WebhookDelivery" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/webhooks/{id}/deliveries/{did}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: did, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: retryWebhookDelivery
+      description: Sends the delivery again now.
+      responses:
+        "200": { $ref: "#/components/responses/WebhookDelivery" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/secrets:
+    post:
+      operationId: createSecret
+      description: >-
+        Stores a secret sandboxes can use without seeing it. A sandbox created with secrets gets a placeholder in
+        the variable of the same name; the console's egress proxy replaces it with the value in HTTPS request
+        headers to the secret's hosts only. The value is never returned.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecretRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/Secret" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listSecrets
+      responses:
+        "200":
+          description: The organization's secrets, without values
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Secret" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/secrets/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getSecret
+      responses:
+        "200": { $ref: "#/components/responses/Secret" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateSecret
+      description: Rotates the value or changes the hosts. Running sandboxes use the change within 30 seconds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecretRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Secret" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteSecret
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/Secret" }
+        "404": { $ref: "#/components/responses/Error" }
+  /apis/v1/usage:
+    get:
+      operationId: getUsage
+      description: Recorded sandbox pod time in a window, for the caller's organization. Usage only; nothing is priced.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: Defaults to the start of the current UTC month }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: Defaults to now; the window is at most 366 days }
+      responses:
+        "200":
+          description: Usage totals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usage" }
+  /apis/v1/openapi.json:
+    get:
+      operationId: getOpenAPI
+      security: []
+      responses:
+        "200":
+          description: This document as JSON
+          content:
+            application/json:
+              schema: { type: object }
+components:
+  securitySchemes:
+    deployKey:
+      type: apiKey
+      in: header
+      name: X-Deploy-Token
+  parameters:
+    SandboxId:
+      name: id
+      in: path
+      required: true
+      description: Sandbox id or name
+      schema: { type: string }
+    Path:
+      name: path
+      in: query
+      required: true
+      schema: { type: string }
+    SnapshotId:
+      name: id
+      in: path
+      required: true
+      description: Snapshot id or name
+      schema: { type: string }
+    SessionId:
+      name: sid
+      in: path
+      required: true
+      schema: { type: string }
+    CommandId:
+      name: cid
+      in: path
+      required: true
+      schema: { type: string }
+    Port:
+      name: port
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1, maximum: 65535 }
+    PtyId:
+      name: ptyId
+      in: path
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: Replays the first response for 24 hours; a concurrent duplicate gets 409 idempotency_in_progress
+      schema: { type: string }
+  requestBodies:
+    GitRemote:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [path]
+            properties:
+              path: { type: string }
+              username: { type: string }
+              password: { type: string }
+    GitBranch:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [path, name]
+            properties:
+              path: { type: string }
+              name: { type: string }
+  responses:
+    Secret:
+      description: A secret, without its value
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Secret" }
+    Webhook:
+      description: A webhook
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Webhook" }
+    WebhookDelivery:
+      description: A webhook delivery
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/WebhookDelivery" }
+    GitPath:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [path]
+            properties:
+              path: { type: string }
+    GitBranch:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+    Sandbox:
+      description: A sandbox
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Sandbox" }
+    WarmPool:
+      description: A warm pool
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/WarmPool" }
+    Snapshot:
+      description: A snapshot
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Snapshot" }
+    Session:
+      description: A session
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Session" }
+    PathResult:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [path]
+            properties:
+              path: { type: string }
+    Error:
+      description: An error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              description: |
+                One of sandbox_not_found, roleless_deploy_key, unauthorized, forbidden, rate_limited,
+                concurrency_limit, capacity_exceeded, budget_exceeded, target_unavailable, target_not_found,
+                target_disabled, target_required, no_target, image_missing_tools, idempotency_in_progress,
+                sandbox_name_taken, sandbox_not_started, invalid_state, invalid_request, invalid_image,
+                file_not_found, permission_denied, is_directory, not_a_directory, invalid_path,
+                directory_not_empty, file_too_large, conflict, internal_error, requires_sandbox_agent,
+                agent_unavailable, agent_failed, session_not_found, session_exists, session_limit,
+                command_not_found, command_finished, snapshots_unavailable, snapshot_not_found,
+                snapshot_name_taken, snapshot_not_ready, snapshot_failed, builtin_snapshot,
+                invalid_name, invalid_context, context_too_large, no_build, build_not_started,
+                warm_pools_unavailable, warm_pool_not_found, warm_pool_exists, warm_limit
+            message: { type: string }
+            request_id: { type: string }
+    GitStatus:
+      type: object
+      required: [current_branch, ahead, behind, branch_published, file_status]
+      properties:
+        current_branch: { type: string }
+        ahead: { type: integer }
+        behind: { type: integer }
+        branch_published: { type: boolean }
+        file_status:
+          type: array
+          items:
+            type: object
+            required: [name, staging, worktree, extra]
+            properties:
+              name: { type: string }
+              staging: { type: string }
+              worktree: { type: string }
+              extra: { type: string }
+    PtySession:
+      type: object
+      required: [id, cwd, cols, rows, created_at, active]
+      properties:
+        id: { type: string }
+        cwd: { type: string }
+        cols: { type: integer }
+        rows: { type: integer }
+        created_at: { type: string, format: date-time }
+        active: { type: boolean }
+        exit_code: { type: [integer, "null"] }
+    SandboxState:
+      type: string
+      enum: [creating, started, stopping, stopped, archiving, archived, destroyed, error]
+    Sandbox:
+      type: object
+      required: [id, name, state, desired_state, target, target_kind, image, cpu, memory, disk, gpu, labels, public,
+        auto_stop_interval, auto_archive_interval, auto_delete_interval, ttl_minutes, recoverable, created_at,
+        last_activity_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/SandboxState" }
+        desired_state: { type: string }
+        target: { type: string }
+        target_kind: { type: string, enum: [machine, rack] }
+        image: { type: string, description: Empty while the sandbox waits for its snapshot to build on its target }
+        snapshot: { type: string, description: Id of the snapshot the sandbox was made from }
+        runtime_class: { type: string }
+        cpu: { type: integer, description: vCPU }
+        memory: { type: integer, description: GiB }
+        disk: { type: integer, description: GiB }
+        gpu: { type: integer }
+        labels: { type: object, additionalProperties: { type: string } }
+        public: { type: boolean }
+        auto_stop_interval: { type: integer, description: Minutes of inactivity before stopping; 0 disables }
+        auto_archive_interval: { type: integer }
+        auto_delete_interval: { type: integer, description: Minutes stopped before deletion; -1 disables, 0 deletes on stop }
+        ttl_minutes: { type: integer }
+        error_reason: { type: string }
+        recoverable: { type: boolean }
+        volume: { type: boolean, description: The workspace lives on a persistent volume that survives stop and start }
+        network_block_all: { type: boolean, description: The sandbox has no network egress }
+        network_allow_list: { type: [string, "null"], description: Comma-separated IPv4 CIDRs the sandbox may reach; null means unrestricted }
+        otel_endpoint_override: { type: [string, "null"], description: OTLP endpoint exported to the sandbox as OTEL_EXPORTER_OTLP_ENDPOINT }
+        secrets: { type: array, items: { type: string }, description: Names of the secrets the sandbox can use through the egress proxy }
+        domain_allow_list: { type: array, items: { type: string }, description: The only domains the sandbox can reach }
+        created_at: { type: string, format: date-time }
+        last_activity_at: { type: string, format: date-time }
+    SandboxList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Sandbox" } }
+        next_cursor: { type: string }
+    CreateSandboxRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$" }
+        target: { type: string, description: Cloud machine id or name, or rack id }
+        image: { type: string, description: Pinned tag or digest; latest, stable and lts are rejected }
+        snapshot: { type: string, description: Snapshot id or name, built-in or the organization's. Mutually exclusive with image }
+        language: { type: string, enum: [python, javascript, typescript] }
+        resources:
+          type: object
+          additionalProperties: false
+          properties:
+            cpu: { type: integer, minimum: 1, maximum: 4 }
+            memory: { type: integer, minimum: 1, maximum: 8 }
+            disk: { type: integer, minimum: 1, maximum: 10 }
+            gpu: { type: integer, minimum: 0, maximum: 8 }
+        env_vars: { type: object, additionalProperties: { type: string } }
+        labels: { type: object, additionalProperties: { type: string } }
+        public: { type: boolean }
+        auto_stop_interval: { type: integer, minimum: 0 }
+        auto_archive_interval: { type: integer, minimum: 0 }
+        auto_delete_interval: { type: integer, minimum: -1 }
+        ephemeral: { type: boolean }
+        ttl_minutes: { type: integer, minimum: 0 }
+        network_block_all: { type: boolean, description: Block all network egress. Mutually exclusive with network_allow_list }
+        network_allow_list: { type: string, description: "Comma-separated IPv4 CIDRs (at most 10) the sandbox may reach; private ranges are never reachable" }
+        otel_endpoint_override: { type: string, description: "OTLP endpoint (http or https) set as OTEL_EXPORTER_OTLP_ENDPOINT in the sandbox, with OTEL_RESOURCE_ATTRIBUTES naming the sandbox" }
+        secrets: { type: array, minItems: 1, maxItems: 50, items: { type: string }, description: "Secret names; each is set in the sandbox as a placeholder the egress proxy swaps for the value in HTTPS headers to the secret's hosts. Needs the sandbox agent" }
+        domain_allow_list: { type: array, minItems: 1, maxItems: 50, items: { type: string }, description: "The only domains the sandbox can reach (exact, or *.example.com). The pod has no network of its own; clients must honour HTTPS_PROXY. Needs the sandbox agent" }
+    IntervalRequest:
+      type: object
+      additionalProperties: false
+      required: [interval]
+      properties:
+        interval: { type: integer }
+    ExecuteRequest:
+      type: object
+      additionalProperties: false
+      required: [command]
+      properties:
+        command: { type: string }
+        cwd: { type: string }
+        env: { type: object, additionalProperties: { type: string } }
+        timeout: { type: integer, minimum: 0, description: Seconds; 0 or absent means no limit }
+    ExecuteResponse:
+      type: object
+      required: [exit_code, result, truncated, timed_out]
+      properties:
+        exit_code: { type: integer }
+        result: { type: string }
+        truncated: { type: boolean, description: Output passed the 10 MiB cap }
+        timed_out: { type: boolean }
+    ExecuteEvent:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [output, heartbeat, exit, error] }
+        data: { type: string }
+        exit_code: { type: integer }
+        timed_out: { type: boolean }
+        truncated: { type: boolean }
+        error: { type: object }
+    CodeRunRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string }
+        language: { type: string, enum: [python, javascript] }
+        argv: { type: array, items: { type: string } }
+        env: { type: object, additionalProperties: { type: string } }
+        timeout: { type: integer, minimum: 0 }
+    CodeRunResponse:
+      type: object
+      required: [exit_code, result, truncated, timed_out, artifacts]
+      properties:
+        exit_code: { type: integer }
+        result: { type: string }
+        truncated: { type: boolean }
+        timed_out: { type: boolean }
+        artifacts:
+          type: object
+          required: [stdout]
+          properties:
+            stdout: { type: string }
+    FileInfo:
+      type: object
+      required: [name, path, is_dir, is_symlink, size, mod_time, permissions, owner, group]
+      properties:
+        name: { type: string }
+        path: { type: string }
+        is_dir: { type: boolean }
+        is_symlink: { type: boolean }
+        size: { type: integer }
+        mod_time: { type: string, format: date-time }
+        permissions: { type: string, description: Octal, e.g. 0644 }
+        owner: { type: string }
+        group: { type: string }
+    Match:
+      type: object
+      required: [file, line, content]
+      properties:
+        file: { type: string }
+        line: { type: integer }
+        content: { type: string }
+    ReplaceResult:
+      type: object
+      required: [file, success]
+      properties:
+        file: { type: string }
+        success: { type: boolean }
+        error: { type: string }
+    UploadResult:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string }
+        error: { type: string, enum: [file_not_found, permission_denied, is_directory, invalid_path] }
+    ManifestEntry:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string }
+        member: { type: string }
+        error: { type: string, enum: [file_not_found, permission_denied, is_directory, invalid_path] }
+    Target:
+      type: object
+      required: [id, kind, name, enabled, default, isolation, max_concurrent]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [machine, rack] }
+        name: { type: string }
+        enabled: { type: boolean }
+        default: { type: boolean }
+        isolation: { type: string, enum: [hardened, standard] }
+        runtime_class: { type: string }
+        max_concurrent: { type: integer }
+    WebhookEvent:
+      type: string
+      enum: [sandbox.created, sandbox.state.updated, snapshot.created, snapshot.state.updated, snapshot.removed]
+    WebhookRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        url: { type: string, description: An https URL on a public host }
+        description: { type: string, maxLength: 200 }
+        events: { type: array, items: { $ref: "#/components/schemas/WebhookEvent" }, description: Empty means every event }
+        enabled: { type: boolean }
+    Webhook:
+      type: object
+      required: [id, url, description, events, enabled, created_at, updated_at]
+      properties:
+        id: { type: string }
+        url: { type: string }
+        description: { type: string }
+        events: { type: array, items: { $ref: "#/components/schemas/WebhookEvent" } }
+        enabled: { type: boolean }
+        secret: { type: string, description: Returned once, when the webhook is created }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WebhookDelivery:
+      type: object
+      required: [id, webhook_id, event_id, event_type, state, attempts, last_status, last_error, next_attempt_at, payload, created_at, updated_at]
+      properties:
+        id: { type: string }
+        webhook_id: { type: string }
+        event_id: { type: string }
+        event_type: { type: string }
+        state: { type: string, enum: [pending, delivered, failed] }
+        attempts: { type: integer }
+        last_status: { type: integer, description: The endpoint's HTTP status; 0 when it could not be reached }
+        last_error: { type: string }
+        next_attempt_at: { type: [string, "null"], format: date-time }
+        payload:
+          type: object
+          description: The exact JSON body sent
+          required: [id, type, organization_id, created_at, data]
+          properties:
+            id: { type: string }
+            type: { type: string }
+            organization_id: { type: string }
+            created_at: { type: string, format: date-time }
+            data: { type: object }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SandboxMetrics:
+      type: object
+      required: [timestamp, cpu_utilization, cpu_limit, memory_usage, memory_limit, memory_utilization, disk_usage, disk_limit, disk_utilization]
+      properties:
+        timestamp: { type: string, format: date-time }
+        cpu_utilization: { type: number, description: Percent of the cpu limit }
+        cpu_limit: { type: number, description: vCPUs }
+        memory_usage: { type: integer, description: Bytes }
+        memory_limit: { type: integer, description: Bytes }
+        memory_utilization: { type: number }
+        disk_usage: { type: integer, description: Bytes used under the sandbox home }
+        disk_limit: { type: integer, description: Bytes }
+        disk_utilization: { type: number }
+        disk_approximate: { type: boolean, description: The home directory was too large to measure in time; disk_usage is a lower bound }
+    SecretRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, pattern: "^[A-Z_][A-Z0-9_]{0,63}$", description: Also the variable sandboxes see the placeholder in; CONVOX_ names are reserved }
+        value: { type: string, maxLength: 16384, writeOnly: true }
+        hosts: { type: array, minItems: 1, maxItems: 10, items: { type: string }, description: "Domains the value may be sent to, such as api.openai.com or *.example.com" }
+    Secret:
+      type: object
+      required: [name, hosts, created_at, updated_at]
+      properties:
+        name: { type: string }
+        hosts: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    UsageTotals:
+      type: object
+      required: [sandboxes, cpu_seconds, memory_gib_seconds, disk_gib_seconds]
+      properties:
+        sandboxes: { type: integer }
+        cpu_seconds: { type: integer, description: vCPU-seconds }
+        memory_gib_seconds: { type: integer }
+        disk_gib_seconds: { type: integer }
+    Usage:
+      allOf:
+        - $ref: "#/components/schemas/UsageTotals"
+        - type: object
+          required: [from, to, by_target]
+          properties:
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            by_target:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/UsageTotals"
+                  - type: object
+                    required: [target, target_kind]
+                    properties:
+                      target: { type: string }
+                      target_kind: { type: string, enum: [machine, rack] }
+    SessionCommand:
+      type: object
+      required: [id, command, exit_code]
+      properties:
+        id: { type: string }
+        command: { type: string }
+        exit_code: { type: [integer, "null"] }
+    Session:
+      type: object
+      required: [session_id, created_at, commands]
+      properties:
+        session_id: { type: string }
+        created_at: { type: string, format: date-time }
+        commands: { type: array, items: { $ref: "#/components/schemas/SessionCommand" } }
+    SessionExecuteRequest:
+      type: object
+      additionalProperties: false
+      required: [command]
+      properties:
+        command: { type: string }
+        run_async: { type: boolean }
+        timeout: { type: integer, minimum: 0 }
+    SessionExecuteResponse:
+      type: object
+      required: [cmd_id]
+      properties:
+        cmd_id: { type: string }
+        exit_code: { type: integer }
+        output: { type: string }
+    SnapshotTarget:
+      type: object
+      required: [target, target_kind, state]
+      properties:
+        target: { type: string }
+        target_kind: { type: string, enum: [machine, rack] }
+        state: { type: string, enum: [building, active, error] }
+        build_id: { type: string }
+        image: { type: string }
+        error: { type: string }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+    Snapshot:
+      type: object
+      required: [id, name, kind, state, builtin, agent, size, targets]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [image, fs] }
+        state: { type: string, enum: [building, active, error] }
+        error_reason: { type: string }
+        image: { type: string, description: Registry image, or the base image of an fs snapshot }
+        builtin: { type: boolean }
+        agent: { type: boolean }
+        size: { type: integer, description: Bytes of build context or archive }
+        context_hash: { type: string }
+        dockerfile: { type: string }
+        source_sandbox: { type: string }
+        target: { type: string, description: Where the context or archive was stored }
+        target_kind: { type: string }
+        targets: { type: array, items: { $ref: "#/components/schemas/SnapshotTarget" } }
+        created_at: { type: string, format: date-time }
+    CreateWarmPoolRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        target: { type: string, description: Defaults like sandbox create }
+        snapshot: { type: string, description: Image snapshot id or name; empty keeps the default image warm }
+        resources:
+          type: object
+          additionalProperties: false
+          properties:
+            cpu: { type: integer, minimum: 1, maximum: 4 }
+            memory: { type: integer, minimum: 1, maximum: 8 }
+            disk: { type: integer, minimum: 1, maximum: 10 }
+            gpu: { type: integer, minimum: 0, maximum: 8 }
+        min: { type: integer, minimum: 0 }
+        max: { type: integer, minimum: 1, description: Defaults to min }
+        max_age_minutes: { type: integer, minimum: 10, description: Unclaimed sandboxes older than this are replaced. Defaults to 1440 }
+    WarmPool:
+      type: object
+      required: [id, target, target_kind, snapshot, cpu, memory, disk, gpu, min, max, max_age_minutes, warm, warming]
+      properties:
+        id: { type: string }
+        target: { type: string }
+        target_kind: { type: string, enum: [machine, rack] }
+        snapshot: { type: string }
+        cpu: { type: integer }
+        memory: { type: integer }
+        disk: { type: integer }
+        gpu: { type: integer }
+        min: { type: integer }
+        max: { type: integer }
+        max_age_minutes: { type: integer }
+        warm: { type: integer, description: Started and ready to claim }
+        warming: { type: integer, description: Starting }
+        last_error: { type: string, description: Why the pool is below min, when it is }
+        created_at: { type: string, format: date-time }

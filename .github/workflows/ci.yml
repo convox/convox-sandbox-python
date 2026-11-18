@@ -1,0 +1,108 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --python 3.12
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy libs/convox-sandbox/src
+      - run: uv run python scripts/generate_sync.py --check
+
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --python ${{ matrix.python }}
+      - run: uv run pytest --cov=convox_sandbox --cov-fail-under=90
+
+  langchain-convox:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: libs/langchain-convox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --python ${{ matrix.python }}
+      - run: uv run ruff check && uv run ruff format --check
+      - run: uv run mypy src
+      - run: uv run pytest tests/unit_tests
+
+  langchain-standard-tests:
+    # LangChain's SandboxIntegrationTests against a live deployment, on both target kinds, with the latest
+    # deepagents 0.7.x so contract drift shows up early.
+    if: github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'integration')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cloud, rack]
+    defaults:
+      run:
+        working-directory: libs/langchain-convox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --python 3.12 --upgrade-package deepagents
+      - run: uv run pytest -m integration tests/integration_tests
+        env:
+          CONVOX_API_URL: ${{ vars.CONVOX_API_URL }}
+          CONVOX_DEPLOY_KEY: ${{ secrets.CONVOX_DEPLOY_KEY }}
+          CONVOX_TARGET: ${{ matrix.target == 'cloud' && vars.CONVOX_CLOUD_TARGET || vars.CONVOX_RACK_TARGET }}
+
+  contract:
+    # The API contract lives in console3; the job checks the vendored copy when the token can read it.
+    runs-on: ubuntu-latest
+    if: ${{ vars.CONSOLE3_REPO != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.CONSOLE3_REPO }}
+          token: ${{ secrets.CONSOLE3_READ_TOKEN }}
+          path: console3
+          sparse-checkout: api/openapi
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --no-project python scripts/check_spec.py console3/api/openapi/sandboxes.v1.yaml
+
+  integration:
+    if: github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'integration')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cloud, rack]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --python 3.12
+      - run: uv run pytest -m integration
+        env:
+          CONVOX_API_URL: ${{ vars.CONVOX_API_URL }}
+          CONVOX_DEPLOY_KEY: ${{ secrets.CONVOX_DEPLOY_KEY }}
+          CONVOX_ROLELESS_KEY: ${{ secrets.CONVOX_ROLELESS_KEY }}
+          CONVOX_TARGET: ${{ matrix.target == 'cloud' && vars.CONVOX_CLOUD_TARGET || vars.CONVOX_RACK_TARGET }}

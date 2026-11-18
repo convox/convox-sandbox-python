@@ -1,0 +1,7 @@
+{
+  "packages": {
+    "libs/convox-sandbox": {"release-type": "python", "package-name": "convox-sandbox", "component": "convox-sandbox"},
+    "libs/langchain-convox": {"release-type": "python", "package-name": "langchain-convox", "component": "langchain-convox"}
+  },
+  "include-component-in-tag": true
+}
