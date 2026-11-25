@@ -43,11 +43,15 @@ class SandboxState(str, Enum):
 
 
 class Resources(_Request):
-    """Sandbox resources. CPU is in vCPU; memory and disk in GiB. Unset values use 1 / 1 / 3."""
+    """Sandbox resources. CPU is in vCPU; memory and disk in GiB. Unset values use 1 / 1 / 3.
 
-    cpu: int | None = Field(default=None, ge=1, le=4)
-    memory: int | None = Field(default=None, ge=1, le=8)
-    disk: int | None = Field(default=None, ge=1, le=10)
+    The target sets the maximum: 4 / 8 / 10 unless a rack admin raises it, or up to a Cloud machine's
+    own size. ``Target.max_resources`` from ``list_targets()`` shows it; the server refuses anything larger.
+    """
+
+    cpu: int | None = Field(default=None, ge=1)
+    memory: int | None = Field(default=None, ge=1)
+    disk: int | None = Field(default=None, ge=1)
     gpu: int | None = Field(default=None, ge=0, le=8)
 
 
@@ -87,9 +91,17 @@ class CreateSandboxFromImageParams(_CreateSandboxBaseParams):
 
 
 class CreateSandboxFromSnapshotParams(_CreateSandboxBaseParams):
-    """Create a sandbox from a snapshot. With no snapshot, the default image is used."""
+    """Create a sandbox from a snapshot. With no snapshot, the default image is used.
+
+    Attributes:
+        snapshot: A snapshot name or id, built-in (``convox-python``, ``convox-universal``, …) or your own.
+        resources: CPU, memory and disk. Defaults to 1 vCPU, 1 GiB and 3 GiB. A warm pool serves the create
+            only when its resources match exactly.
+
+    """
 
     snapshot: str | None = None
+    resources: Resources | None = None
 
 
 CreateSandboxParams = CreateSandboxFromImageParams | CreateSandboxFromSnapshotParams
@@ -129,6 +141,14 @@ class SandboxInfo(_Response):
     last_activity_at: datetime
 
 
+class TargetResources(_Response):
+    """The largest sandbox a target accepts: vCPU, and GiB of memory and disk."""
+
+    cpu: int
+    memory: int
+    disk: int
+
+
 class Target(_Response):
     """A cloud machine or rack sandboxes can run on."""
 
@@ -140,6 +160,7 @@ class Target(_Response):
     isolation: str
     runtime_class: str | None = None
     max_concurrent: int = 0
+    max_resources: TargetResources | None = None
 
 
 class UsageTotals(_Response):

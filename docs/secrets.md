@@ -53,6 +53,43 @@ refuses everything else with 403. Secrets work the same way inside an allow-list
   with `network_allow_list` or `network_block_all`.
 - Traffic to allowed domains without a secret is tunnelled, not decrypted.
 
+### Package registries
+
+`convox_sandbox.network` has host lists for the common package managers, so you don't have to discover them
+one 403 at a time. Combine them with your own hosts:
+
+```python
+from convox_sandbox import CreateSandboxFromSnapshotParams, network
+
+sandbox = cx.create(CreateSandboxFromSnapshotParams(
+    snapshot="convox-node",
+    domain_allow_list=network.combine(network.NPM, network.GITHUB, ["api.openai.com"]),
+))
+```
+
+| Constant | For |
+|---|---|
+| `PYPI` | pip, uv, poetry |
+| `NPM`, `YARN` | npm, pnpm, yarn |
+| `GO` | Go modules |
+| `MAVEN`, `GRADLE` | Maven and Gradle (use both for Gradle builds) |
+| `NUGET` | dotnet restore |
+| `CRATES` | cargo |
+| `RUBYGEMS` | gem, bundler |
+| `PACKAGIST` | composer |
+| `HEX` | mix |
+| `PUB` | dart pub |
+| `CRAN` | `install.packages()` |
+| `DEBIAN` | `sudo apt-get` in the built-in images |
+| `GITHUB` | git over HTTPS, release downloads |
+
+`combine()` drops duplicates and refuses more than 50 hosts. The JavaScript SDK has the same lists as
+`network` in `@convox/sandbox`.
+
+**Prefer installing at build time.** Allow-listed downloads go through the console, which is fine for a few
+packages and slow for large installs. Put dependencies in an `Image` (builds have open network access), then run
+the sandbox with a tight allow-list or `network_block_all`.
+
 ## Limits
 
 - An organization can have 100 secrets, each up to 16 KiB and 10 hosts. A sandbox can use 50 secrets and allow 50

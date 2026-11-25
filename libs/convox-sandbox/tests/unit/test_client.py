@@ -22,6 +22,7 @@ from convox_sandbox import (
     ConvoxTimeoutError,
     ConvoxValidationError,
     CreateSandboxFromImageParams,
+    CreateSandboxFromSnapshotParams,
     FileDownloadRequest,
     FileUpload,
     Resources,
@@ -147,8 +148,9 @@ def test_create_sends_params_and_default_target(api: respx.MockRouter) -> None:
 def test_create_params_fail_fast() -> None:
     with pytest.raises(ValueError, match="imag"):
         CreateSandboxFromImageParams(imag="x")  # type: ignore[call-arg]
-    with pytest.raises(ValueError, match="less than or equal to 4"):
-        Resources(cpu=5)
+    with pytest.raises(ValueError, match="greater than or equal to 1"):
+        Resources(cpu=0)
+    assert Resources(cpu=16, memory=64, disk=100).cpu == 16, "the target, not the client, sets the maximum"
 
 
 def test_create_retry_reuses_idempotency_key(api: respx.MockRouter, cx: Convox) -> None:
@@ -205,10 +207,36 @@ def test_get_list_and_targets(api: respx.MockRouter, cx: Convox) -> None:
             "isolation": "hardened",
             "runtime_class": "gvisor",
             "max_concurrent": 0,
+            "max_resources": {"cpu": 8, "memory": 16, "disk": 10},
         },
     )
-    api.get("/apis/v1/targets").respond(200, json={"items": [target]})
-    assert cx.list_targets()[0].isolation == "hardened"
+    older = {k: v for k, v in target.items() if k != "max_resources"}
+    api.get("/apis/v1/targets").respond(200, json={"items": [target, older]})
+    targets = cx.list_targets()
+    assert targets[0].isolation == "hardened"
+    assert targets[0].max_resources is not None
+    assert targets[0].max_resources.cpu == 8
+    assert targets[1].max_resources is None, "older consoles don't send max_resources"
+
+
+def test_create_from_snapshot_sends_resources(api: respx.MockRouter, cx: Convox) -> None:
+    route = api.post("/apis/v1/sandboxes").respond(201, json=sandbox_json())
+    cx.create(
+        CreateSandboxFromSnapshotParams(snapshot="convox-universal", resources=Resources(cpu=2, memory=4)),
+        timeout=0,
+    )
+    body = json.loads(route.calls[0].request.content)
+    assert body["snapshot"] == "convox-universal"
+    assert body["resources"] == {"cpu": 2, "memory": 4}
+
+
+def test_create_over_target_maximum_is_refused_by_server(api: respx.MockRouter, cx: Convox) -> None:
+    api.post("/apis/v1/sandboxes").respond(
+        400, json=error_json("invalid_resources", "cpu must be between 1 and 4")
+    )
+    with pytest.raises(ConvoxValidationError) as exc:
+        cx.create(CreateSandboxFromImageParams(image="img:1", resources=Resources(cpu=8)))
+    assert exc.value.code == "invalid_resources"
 
 
 def test_stop_start_and_settings(api: respx.MockRouter, cx: Convox) -> None:
