@@ -49,8 +49,12 @@ class Image:
     Start from :meth:`debian_slim`, :meth:`base` or :meth:`from_dockerfile`. Every image gets ``sandboxd``,
     the sandbox agent, as a final layer, so sandboxes from it get the fast toolbox and sessions.
 
-    Sandboxes run ``sandboxd`` as their first process, so an image's ``ENTRYPOINT`` and ``CMD`` are recorded
-    but not run when a sandbox starts.
+    A sandbox replaces ``CMD`` with its own command (``sandboxd init``). An ``ENTRYPOINT`` still runs and
+    receives that command as arguments, so a base whose entrypoint doesn't end in ``exec "$@"`` needs
+    ``.entrypoint([])`` to clear it.
+
+    For a toolchain the built-in images lack, start from that language's official image:
+    ``Image.base("rust:1-bookworm")``. The build runs once per target and is reused after that.
 
     Example:
         >>> image = (
@@ -189,11 +193,11 @@ class Image:
         return self._add(f"WORKDIR {json.dumps(path)}")
 
     def entrypoint(self, entrypoint_commands: list[str]) -> Image:
-        """Record an ENTRYPOINT. Sandboxes do not run it; see the class notes."""
+        """Set the ENTRYPOINT, which wraps the sandbox command. ``[]`` clears the base image's."""
         return self._add(f"ENTRYPOINT {_quote_json(entrypoint_commands)}")
 
     def cmd(self, cmd: list[str]) -> Image:
-        """Record a CMD. Sandboxes do not run it; see the class notes."""
+        """Record a CMD. Sandboxes replace it with their own command; see the class notes."""
         return self._add(f"CMD {_quote_json(cmd)}")
 
     def add_local_file(self, local_path: str | os.PathLike[str], remote_path: str) -> Image:

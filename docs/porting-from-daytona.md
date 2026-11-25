@@ -35,6 +35,12 @@ Most code ports with a rename.
 Defaults match Daytona: 1 vCPU / 1 GiB / 3 GiB (max 4 / 8 / 10), auto-stop after 15 minutes, auto-delete
 disabled (`0` deletes on stop), `create(timeout=60)`, language `python`.
 
+**Bigger sandboxes.** On your own rack, an admin can raise the maximum in the rack's Sandboxes card (up to
+16 vCPU / 64 GiB / 100 GiB). A Cloud machine allows one sandbox up to the machine's own size. Check
+`cx.list_targets()[i].max_resources`. Java and .NET builds usually need `Resources(cpu=2, memory=4, disk=10)`.
+A request bigger than any node can hold fails after the start timeout (10 minutes by default), with the
+scheduler's reason in `error_reason`.
+
 ## Differences
 
 - **Stopping keeps `$HOME`.** Where the target supports persistent volumes (`sandbox.volume` is `True`), the home
@@ -58,7 +64,9 @@ disabled (`0` deletes on stop), `create(timeout=60)`, language `python`.
   on the target you create it on, and again the first time a sandbox on another target uses it. That sandbox
   stays `creating` while it builds, and `on_snapshot_create_logs` gets that build's output. An `Image` is cached
   under a name derived from its contents (`img-<hash>`), so the same `Image` builds once per target.
-- **Built-in snapshots** are `convox-base`, `convox-python` and `convox-node`. Names starting with `convox-` are
+- **Built-in snapshots** are `convox-base`, `convox-python` and `convox-node`. From image version 0.3.0 they also
+  include one per major language (`convox-go`, `convox-java`, `convox-dotnet`, `convox-rust`, `convox-ruby`,
+  `convox-php`, `convox-cpp`, `convox-elixir`, `convox-dart`, `convox-r`) and `convox-universal` ([languages](languages.md)). Names starting with `convox-` are
   reserved.
 - **`sandbox.snapshot_fs(name)`** saves the sandbox's `$HOME` as a snapshot; new sandboxes from it start with
   those files on the same image. Daytona has no equivalent for container sandboxes.

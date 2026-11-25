@@ -1495,7 +1495,7 @@ components:
               type: string
               description: |
                 One of sandbox_not_found, roleless_deploy_key, unauthorized, forbidden, rate_limited,
-                concurrency_limit, capacity_exceeded, budget_exceeded, target_unavailable, target_not_found,
+                concurrency_limit, capacity_exceeded, budget_exceeded, rack_rejected, target_unavailable, target_not_found,
                 target_disabled, target_required, no_target, image_missing_tools, idempotency_in_progress,
                 sandbox_name_taken, sandbox_not_started, invalid_state, invalid_request, invalid_image,
                 file_not_found, permission_denied, is_directory, not_a_directory, invalid_path,
@@ -1593,9 +1593,9 @@ components:
           type: object
           additionalProperties: false
           properties:
-            cpu: { type: integer, minimum: 1, maximum: 4 }
-            memory: { type: integer, minimum: 1, maximum: 8 }
-            disk: { type: integer, minimum: 1, maximum: 10 }
+            cpu: { type: integer, minimum: 1, maximum: 16, description: "vCPU, default 1; the target sets the maximum (see Target.max_resources, 4 unless raised)" }
+            memory: { type: integer, minimum: 1, maximum: 64, description: "GiB, default 1; the target sets the maximum (8 unless raised)" }
+            disk: { type: integer, minimum: 1, maximum: 100, description: "GiB, default 3; the target sets the maximum (10 unless raised)" }
             gpu: { type: integer, minimum: 0, maximum: 8 }
         env_vars: { type: object, additionalProperties: { type: string } }
         labels: { type: object, additionalProperties: { type: string } }
@@ -1718,6 +1718,14 @@ components:
         isolation: { type: string, enum: [hardened, standard] }
         runtime_class: { type: string }
         max_concurrent: { type: integer }
+        max_resources:
+          type: object
+          description: The largest sandbox this target accepts. Racks default to 4 vCPU, 8 GiB and 10 GiB unless an admin raises them; a Cloud machine allows up to its own size.
+          required: [cpu, memory, disk]
+          properties:
+            cpu: { type: integer, description: vCPU }
+            memory: { type: integer, description: GiB }
+            disk: { type: integer, description: GiB }
     WebhookEvent:
       type: string
       enum: [sandbox.created, sandbox.state.updated, snapshot.created, snapshot.state.updated, snapshot.removed]
@@ -1892,9 +1900,9 @@ components:
           type: object
           additionalProperties: false
           properties:
-            cpu: { type: integer, minimum: 1, maximum: 4 }
-            memory: { type: integer, minimum: 1, maximum: 8 }
-            disk: { type: integer, minimum: 1, maximum: 10 }
+            cpu: { type: integer, minimum: 1, maximum: 16, description: "vCPU, default 1; the target sets the maximum (see Target.max_resources, 4 unless raised)" }
+            memory: { type: integer, minimum: 1, maximum: 64, description: "GiB, default 1; the target sets the maximum (8 unless raised)" }
+            disk: { type: integer, minimum: 1, maximum: 100, description: "GiB, default 3; the target sets the maximum (10 unless raised)" }
             gpu: { type: integer, minimum: 0, maximum: 8 }
         min: { type: integer, minimum: 0 }
         max: { type: integer, minimum: 1, description: Defaults to min }

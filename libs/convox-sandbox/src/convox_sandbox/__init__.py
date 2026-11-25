@@ -11,6 +11,7 @@ Example:
 
 import logging
 
+from convox_sandbox import network
 from convox_sandbox._async.client import AsyncConvox
 from convox_sandbox._async.fs import AsyncFileSystem
 from convox_sandbox._async.git import AsyncGit
@@ -75,6 +76,7 @@ from convox_sandbox._models import (
     SshAccess,
     SshAccessValidation,
     Target,
+    TargetResources,
     TargetUsage,
     Usage,
     UsageTotals,
@@ -166,6 +168,7 @@ __all__ = [
     "SshAccess",
     "SshAccessValidation",
     "Target",
+    "TargetResources",
     "TargetUsage",
     "Usage",
     "UsageTotals",
@@ -176,4 +179,5 @@ __all__ = [
     "WebhookInfo",
     "WebhookService",
     "__version__",
+    "network",
 ]
