@@ -81,11 +81,11 @@ def test_image_dockerfile() -> None:
 
 def test_image_context_is_reproducible(tmp_path: Path) -> None:
     (tmp_path / "app").mkdir()
-    (tmp_path / "app" / "main.py").write_text("print(1)\n")
+    (tmp_path / "app" / "main.py").write_text("print(1)\n", newline="\n")
     (tmp_path / "app" / "pkg").mkdir()
-    (tmp_path / "app" / "pkg" / "util.py").write_text("x = 1\n")
-    (tmp_path / "req.txt").write_text("numpy\n")
-    (tmp_path / "run.sh").write_text("#!/bin/sh\n")
+    (tmp_path / "app" / "pkg" / "util.py").write_text("x = 1\n", newline="\n")
+    (tmp_path / "req.txt").write_text("numpy\n", newline="\n")
+    (tmp_path / "run.sh").write_text("#!/bin/sh\n", newline="\n")
     (tmp_path / "run.sh").chmod(0o755)
 
     def build() -> Image:
@@ -113,7 +113,7 @@ def test_image_context_is_reproducible(tmp_path: Path) -> None:
         assert tf.getmember(".convox-context/2/run.sh").mode == 0o755
 
     before = image.snapshot_name()
-    (tmp_path / "app" / "main.py").write_text("print(2)\n")
+    (tmp_path / "app" / "main.py").write_text("print(2)\n", newline="\n")
     assert build().snapshot_name() != before, "changing a copied file changes the snapshot"
 
     with pytest.raises(FileNotFoundError):
@@ -124,14 +124,15 @@ def test_image_context_is_reproducible(tmp_path: Path) -> None:
 
 def test_image_from_dockerfile(tmp_path: Path) -> None:
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "a.py").write_text("a\n")
-    (tmp_path / "requirements.txt").write_text("rich\n")
+    (tmp_path / "src" / "a.py").write_text("a\n", newline="\n")
+    (tmp_path / "requirements.txt").write_text("rich\n", newline="\n")
     (tmp_path / "Dockerfile").write_text(
         "FROM python:3.12-slim AS base\n"
         "COPY --chown=1000 requirements.txt /tmp/\n"
         "COPY src /app/src\n"
         "COPY --from=base /etc/hosts /tmp/hosts\n"
-        "ADD https://example.com/x.tgz /tmp/\n"
+        "ADD https://example.com/x.tgz /tmp/\n",
+        newline="\n",
     )
     image = Image.from_dockerfile(tmp_path / "Dockerfile")
     files = untar(image.context())

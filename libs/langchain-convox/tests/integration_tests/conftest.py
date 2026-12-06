@@ -75,7 +75,8 @@ def convox_client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Convox]:
 # deepagents 0.7.x and langchain-tests 1.1.9 (the latest of each) disagree on two behaviours that
 # live entirely in BaseSandbox, which this backend does not override: glob returns absolute paths
 # (deepagents does this on purpose so permission deny rules cannot be bypassed) and write overwrites
-# an existing file. Every BaseSandbox backend fails these tests with this pair. Non-strict, so they report XPASS once upstream reconciles them and can be removed.
+# an existing file. Every BaseSandbox backend fails these tests with this pair. Non-strict, so they
+# report XPASS once upstream reconciles them and can be removed.
 _GLOB = "glob returns absolute paths in deepagents 0.7.x; the test expects names"
 UPSTREAM_DRIFT = {
     "test_glob": _GLOB,

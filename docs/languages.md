@@ -8,10 +8,12 @@ from convox_sandbox import Convox, CreateSandboxFromSnapshotParams, Resources
 from langchain_convox import ConvoxSandbox
 from deepagents import create_deep_agent
 
-sb = Convox().create(CreateSandboxFromSnapshotParams(
-    snapshot="convox-go",
-    resources=Resources(cpu=2, memory=4, disk=10),
-))
+sb = Convox().create(
+    CreateSandboxFromSnapshotParams(
+        snapshot="convox-go",
+        resources=Resources(cpu=2, memory=4, disk=10),
+    )
+)
 agent = create_deep_agent(model=model, backend=ConvoxSandbox(sandbox=sb))
 agent.invoke({"messages": [{"role": "user", "content": "write a Go web server with tests and run them"}]})
 ```

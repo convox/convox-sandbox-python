@@ -61,10 +61,12 @@ one 403 at a time. Combine them with your own hosts:
 ```python
 from convox_sandbox import CreateSandboxFromSnapshotParams, network
 
-sandbox = cx.create(CreateSandboxFromSnapshotParams(
-    snapshot="convox-node",
-    domain_allow_list=network.combine(network.NPM, network.GITHUB, ["api.openai.com"]),
-))
+sandbox = cx.create(
+    CreateSandboxFromSnapshotParams(
+        snapshot="convox-node",
+        domain_allow_list=network.combine(network.NPM, network.GITHUB, ["api.openai.com"]),
+    )
+)
 ```
 
 | Constant | For |
