@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from convox_sandbox._sync._http import Http
 
 DEFAULT_EXEC_TIMEOUT = 10
-"""Seconds ``exec`` waits when no timeout is given (Daytona's documented default); 0 means no limit."""
+"""Seconds ``exec`` waits when no timeout is given; 0 means no limit."""
 
 HEARTBEAT_READ_TIMEOUT = 60.0
 

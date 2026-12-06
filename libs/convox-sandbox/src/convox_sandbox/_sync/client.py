@@ -22,7 +22,12 @@ from convox_sandbox._sync.snapshot import SnapshotService
 from convox_sandbox._sync.warm_pool import WarmPoolService
 from convox_sandbox._sync.webhook import WebhookService
 from convox_sandbox._config import ConvoxConfig, resolve_config
-from convox_sandbox._errors import ConvoxAPIError, ConvoxConflictError, ConvoxTimeoutError
+from convox_sandbox._errors import (
+    ConvoxAPIError,
+    ConvoxConflictError,
+    ConvoxNotFoundError,
+    ConvoxTimeoutError,
+)
 from convox_sandbox._image import Image
 from convox_sandbox._models import (
     CreateSandboxFromImageParams,
@@ -252,7 +257,13 @@ class Convox:
                 )
             time.sleep(delay)
             delay = min(POLL_MAX, delay * 2)
-            sandbox.refresh_data()
+            try:
+                sandbox.refresh_data()
+            except ConvoxNotFoundError:
+                # The API reads a deleted sandbox as not found; an ephemeral one is deleted when it stops.
+                if SandboxState.DESTROYED not in states:
+                    raise
+                sandbox._info = sandbox._info.model_copy(update={"state": SandboxState.DESTROYED})
 
     def close(self) -> None:
         """Close pooled connections."""

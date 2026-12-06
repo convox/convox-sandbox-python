@@ -32,7 +32,7 @@ class Git:
         self._http = http
         self._path = f"/apis/v1/sandboxes/{quote(sandbox_id, safe='')}/toolbox/git"
 
-    def clone(  # noqa: PLR0917 - positional like Daytona's clone
+    def clone(  # noqa: PLR0917
         self,
         url: str,
         path: str,

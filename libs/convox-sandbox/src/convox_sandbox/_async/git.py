@@ -31,7 +31,7 @@ class AsyncGit:
         self._http = http
         self._path = f"/apis/v1/sandboxes/{quote(sandbox_id, safe='')}/toolbox/git"
 
-    async def clone(  # noqa: PLR0917 - positional like Daytona's clone
+    async def clone(  # noqa: PLR0917
         self,
         url: str,
         path: str,

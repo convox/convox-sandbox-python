@@ -17,7 +17,9 @@ rest of your rack from that code, and how to make it stronger. `cx.list_targets(
 | CPU, memory and disk limits | A sandbox can't starve its node; filling its disk evicts only that sandbox. |
 | Network limits (optional) | `network_block_all`, `network_allow_list` (CIDRs) or `domain_allow_list`. |
 
-The network rows need `network_policy_enable=true` on the rack.
+> **Warning:** the three network rows apply only on a rack with `network_policy_enable=true`. On a rack where
+> it is off, a sandbox still starts, and it can reach other pods, the rack API, your VPC and (unless
+> `pod_imds_block_enabled` is on) the instance metadata endpoint.
 
 ## Standard isolation (customer racks, by default)
 
@@ -72,5 +74,4 @@ Running sandboxes keep their runtime until they restart.
 
 ## Cloud machines
 
-Sandboxes on Convox Cloud machines are always hardened: they run under gVisor on a dedicated, tainted node pool,
-with all of the protections above.
+Sandboxes on Convox Cloud machines are not available yet.

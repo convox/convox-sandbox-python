@@ -8,8 +8,7 @@
 Docs: [porting from Daytona](docs/porting-from-daytona.md), [secrets and domain allow-lists](docs/secrets.md),
 [webhooks](docs/webhooks.md),
 [MCP server](docs/mcp.md) (`pip install 'convox-sandbox[mcp]'`, then `convox-sandbox mcp`), and
-[framework guides](docs/guides/README.md) for the OpenAI Agents SDK, Pydantic AI, Google ADK, Mastra and the Vercel
-AI SDK. The TypeScript SDK, `@convox/sandbox`, lives in `convox-sandbox-js`.
+[framework guides](docs/guides/README.md) for the OpenAI Agents SDK, Pydantic AI and Google ADK.
 
 ## Development
 
@@ -26,17 +25,10 @@ uv run python scripts/generate_sync.py --check # CI: fails when _sync is stale
 
 ### Integration tests
 
-Against a real deployment:
+Against a real deployment. All three variables are required; the suite never falls back to a default API URL:
 
 ```bash
-CONVOX_DEPLOY_KEY=... CONVOX_API_URL=... CONVOX_TARGET=<machine or rack> uv run pytest -m integration
-```
-
-Or against the real API handlers running locally, from a console3 checkout. The devserver keeps state in memory and
-runs each "sandbox" as local processes with its own temporary `$HOME`:
-
-```bash
-CONVOX_SANDBOX_DEVSERVER=../console3 uv run pytest -m integration
+CONVOX_DEPLOY_KEY=... CONVOX_API_URL=... CONVOX_TARGET=<rack> uv run pytest -m integration
 ```
 
 ### langchain-convox
@@ -47,15 +39,14 @@ the SDK by path. Its integration suite is LangChain's `SandboxIntegrationTests`:
 ```bash
 cd libs/langchain-convox
 uv run pytest tests/unit_tests
-CONVOX_SANDBOX_DEVSERVER=../../../console3 uv run pytest -m integration
+CONVOX_DEPLOY_KEY=... CONVOX_API_URL=... CONVOX_TARGET=<rack> uv run pytest -m integration
 ```
 
 ### The API contract
 
-`spec/sandboxes.v1.yaml` is a copy of console3's `api/openapi/sandboxes.v1.yaml`. Unit-test fixtures are validated
-against it, and `scripts/check_spec.py` fails when the copy drifts.
+`spec/sandboxes.v1.yaml` is the OpenAPI contract the Console serves. Unit-test fixtures are validated against it.
 
 ### Releasing
 
-Conventional commits drive release-please. A `convox-sandbox-v*` tag publishes to PyPI through trusted publishing
+A `convox-sandbox-v*` or `langchain-convox-v*` tag publishes that package to PyPI through trusted publishing
 (no API tokens) with build attestations.

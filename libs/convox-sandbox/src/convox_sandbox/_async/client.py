@@ -21,7 +21,12 @@ from convox_sandbox._async.snapshot import AsyncSnapshotService
 from convox_sandbox._async.warm_pool import AsyncWarmPoolService
 from convox_sandbox._async.webhook import AsyncWebhookService
 from convox_sandbox._config import ConvoxConfig, resolve_config
-from convox_sandbox._errors import ConvoxAPIError, ConvoxConflictError, ConvoxTimeoutError
+from convox_sandbox._errors import (
+    ConvoxAPIError,
+    ConvoxConflictError,
+    ConvoxNotFoundError,
+    ConvoxTimeoutError,
+)
 from convox_sandbox._image import Image
 from convox_sandbox._models import (
     CreateSandboxFromImageParams,
@@ -255,7 +260,13 @@ class AsyncConvox:
                 )
             await asyncio.sleep(delay)
             delay = min(POLL_MAX, delay * 2)
-            await sandbox.refresh_data()
+            try:
+                await sandbox.refresh_data()
+            except ConvoxNotFoundError:
+                # The API reads a deleted sandbox as not found; an ephemeral one is deleted when it stops.
+                if SandboxState.DESTROYED not in states:
+                    raise
+                sandbox._info = sandbox._info.model_copy(update={"state": SandboxState.DESTROYED})
 
     async def close(self) -> None:
         """Close pooled connections."""

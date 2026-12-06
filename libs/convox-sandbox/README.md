@@ -68,4 +68,4 @@ async with AsyncConvox() as cx, await cx.create() as sandbox:
 - On Convox Cloud, sandboxes run under gVisor on dedicated nodes with no sandbox-to-sandbox networking.
   Customer racks run standard containers and must be enabled by an organization admin.
 
-See [porting from Daytona](https://github.com/convox/convox-sandbox-python/blob/main/docs/porting-from-daytona.md).
+See [porting from Daytona](https://github.com/convox/convox-sandbox-python/blob/master/docs/porting-from-daytona.md).

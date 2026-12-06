@@ -29,6 +29,8 @@ def _sockets(socket_enabled: Any) -> None:
 @pytest.fixture(scope="session")
 def convox_client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Convox]:
     if os.environ.get("CONVOX_DEPLOY_KEY"):
+        if not os.environ.get("CONVOX_API_URL"):
+            pytest.skip("set CONVOX_API_URL with CONVOX_DEPLOY_KEY; the suite has no default API URL")
         with create_client(ConvoxConfig(request_timeout=60)) as client:
             yield client
         return
@@ -73,8 +75,7 @@ def convox_client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Convox]:
 # deepagents 0.7.x and langchain-tests 1.1.9 (the latest of each) disagree on two behaviours that
 # live entirely in BaseSandbox, which this backend does not override: glob returns absolute paths
 # (deepagents does this on purpose so permission deny rules cannot be bypassed) and write overwrites
-# an existing file. Every BaseSandbox backend, langchain-daytona included, fails these tests with
-# this pair. Non-strict, so they report XPASS once upstream reconciles them and can be removed.
+# an existing file. Every BaseSandbox backend fails these tests with this pair. Non-strict, so they report XPASS once upstream reconciles them and can be removed.
 _GLOB = "glob returns absolute paths in deepagents 0.7.x; the test expects names"
 UPSTREAM_DRIFT = {
     "test_glob": _GLOB,

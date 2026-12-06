@@ -17,7 +17,7 @@ import tarfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
-SANDBOXD_IMAGE = os.environ.get("CONVOX_SANDBOXD_IMAGE", "public.ecr.aws/convox/sandbox:sandboxd-0.1.0")
+SANDBOXD_IMAGE = os.environ.get("CONVOX_SANDBOXD_IMAGE", "convox/sandbox:sandboxd-0.3.1")
 """The image ``sandboxd`` is copied from. Override with ``CONVOX_SANDBOXD_IMAGE``."""
 
 SANDBOXD_PATH = "/opt/convox/bin/sandboxd"

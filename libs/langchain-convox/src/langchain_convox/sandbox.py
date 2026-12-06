@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     import convox_sandbox
 
 DEFAULT_TIMEOUT = 30 * 60
-"""Seconds ``execute`` allows a command when the agent gives no timeout, as langchain-daytona does."""
+"""Seconds ``execute`` allows a command when the agent gives no timeout."""
 
 TIMEOUT_EXIT_CODE = 124
 

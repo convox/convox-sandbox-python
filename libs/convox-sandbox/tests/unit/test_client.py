@@ -559,3 +559,21 @@ def test_ids_are_url_escaped(api: respx.MockRouter, cx: Convox) -> None:
     route = api.get("/apis/v1/sandboxes/a%2Fb").respond(200, json=sandbox_json())
     cx.get("a/b")
     assert route.called
+
+
+def test_stop_of_an_ephemeral_sandbox_ends_destroyed(api: respx.MockRouter, cx: Convox) -> None:
+    api.get(SB).mock(
+        side_effect=[
+            httpx.Response(200, json=sandbox_json(auto_delete_interval=0)),
+            httpx.Response(404, json=error_json("sandbox_not_found", "gone")),
+            httpx.Response(404, json=error_json("sandbox_not_found", "gone")),
+        ]
+    )
+    sandbox = cx.get(SID)
+    api.post(f"{SB}/stop").respond(202, json=sandbox_json("stopping", auto_delete_interval=0))
+    sandbox.stop()
+    assert sandbox.state is SandboxState.DESTROYED
+
+    api.post(f"{SB}/start").respond(202, json=sandbox_json("creating"))
+    with pytest.raises(ConvoxNotFoundError):
+        sandbox.start()

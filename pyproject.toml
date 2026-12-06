@@ -43,8 +43,8 @@ ignore = [
     "TRY003",  # API errors carry the server's message verbatim
     "EM101",   # same
     "EM102",   # same
-    "PLR0913", # SDK methods mirror Daytona's keyword-heavy signatures
-    "FBT001",  # boolean flags mirror Daytona (recursive=, public=)
+    "PLR0913", # SDK methods take many keyword arguments by design
+    "FBT001",  # boolean keyword flags are part of the API (recursive=, public=)
     "FBT002",  # same
     "A005",    # module named like a stdlib module is private (_http)
     "CPY001",  # no per-file copyright headers; the license is in the package metadata

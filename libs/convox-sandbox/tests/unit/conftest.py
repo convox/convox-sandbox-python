@@ -44,7 +44,7 @@ def sandbox_json(state: str = "started", **over: Any) -> dict[str, Any]:
         "desired_state": "started",
         "target": "m-1",
         "target_kind": "machine",
-        "image": "public.ecr.aws/convox/sandbox:python-3.12-0.1.0",
+        "image": "convox/sandbox:python-3.12-0.3.1",
         "runtime_class": "gvisor",
         "cpu": 1,
         "memory": 1,
