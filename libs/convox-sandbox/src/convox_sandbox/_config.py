@@ -36,7 +36,7 @@ class ConvoxConfig(BaseModel):
     Attributes:
         deploy_key: A Convox deploy key whose role grants sandbox access. Redacted in ``repr`` and logs.
         api_url: The Convox Console URL.
-        target: The cloud machine or rack sandboxes run on when a create call names none.
+        target: The rack sandboxes run on when a create call names none.
         request_timeout: Seconds allowed for each HTTP request.
         max_retries: Retries for idempotent requests after transient failures.
         source: Identifies an integration in the User-Agent, e.g. ``"langchain-convox/0.1.0"``.

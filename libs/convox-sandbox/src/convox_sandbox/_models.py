@@ -45,8 +45,9 @@ class SandboxState(str, Enum):
 class Resources(_Request):
     """Sandbox resources. CPU is in vCPU; memory and disk in GiB. Unset values use 1 / 1 / 3.
 
-    The target sets the maximum: 4 / 8 / 10 unless a rack admin raises it, or up to a Cloud machine's
-    own size. ``Target.max_resources`` from ``list_targets()`` shows it; the server refuses anything larger.
+    The target sets the maximum: 4 / 8 / 10 unless a rack admin raises it. ``Target.max_resources`` from
+    ``list_targets()`` shows it; the server refuses anything larger. GPUs are not available yet: the server
+    refuses ``gpu`` above 0.
     """
 
     cpu: int | None = Field(default=None, ge=1)
@@ -150,7 +151,7 @@ class TargetResources(_Response):
 
 
 class Target(_Response):
-    """A cloud machine or rack sandboxes can run on."""
+    """A rack sandboxes can run on."""
 
     id: str
     kind: str
@@ -173,7 +174,7 @@ class UsageTotals(_Response):
 
 
 class TargetUsage(UsageTotals):
-    """Usage on one cloud machine or rack."""
+    """Usage on one rack."""
 
     target: str
     target_kind: str

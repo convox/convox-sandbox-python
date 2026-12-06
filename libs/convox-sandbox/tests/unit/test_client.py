@@ -28,6 +28,7 @@ from convox_sandbox import (
     Resources,
     SandboxState,
 )
+from convox_sandbox._retry import MAX_DELAY, in_progress_backoff
 
 from .conftest import (
     API,
@@ -156,7 +157,7 @@ def test_create_params_fail_fast() -> None:
 def test_create_retry_reuses_idempotency_key(api: respx.MockRouter, cx: Convox) -> None:
     create = api.post("/apis/v1/sandboxes").mock(
         side_effect=[
-            httpx.Response(503, json=error_json("internal_error", "busy")),
+            httpx.Response(503, text="upstream connect error"),
             httpx.Response(201, json=sandbox_json()),
         ]
     )
@@ -164,6 +165,87 @@ def test_create_retry_reuses_idempotency_key(api: respx.MockRouter, cx: Convox) 
     keys = {c.request.headers["Idempotency-Key"] for c in create.calls}
     assert create.call_count == 2
     assert len(keys) == 1, "a retry must not create a second sandbox"
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (503, "target_unavailable"),
+        (503, "network_limits_unavailable"),
+        (502, "agent_failed"),
+        (502, "snapshot_failed"),
+        (503, "some_code_added_later"),
+    ],
+)
+def test_a_failure_the_console_names_is_not_sent_again(
+    api: respx.MockRouter, cx: Convox, status: int, code: str
+) -> None:
+    create = api.post("/apis/v1/sandboxes").respond(status, json=error_json(code, "not this time"))
+    with pytest.raises(ConvoxAPIError) as exc:
+        cx.create()
+    assert exc.value.code == code
+    assert create.call_count == 1, (
+        "a second attempt fails the same way, or trips over what the first left behind"
+    )
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(503, json=error_json("agent_unavailable", "starting")),
+        httpx.Response(429, json=error_json("rate_limited", "slow down")),
+        httpx.Response(502, text="<html>bad gateway</html>"),
+        httpx.Response(504, json=["not", "an", "envelope"]),
+        httpx.Response(503, json={"error": "a string, not an object"}),
+    ],
+)
+def test_a_passing_failure_is_sent_again(api: respx.MockRouter, cx: Convox, response: httpx.Response) -> None:
+    get = api.get(SB).mock(side_effect=[response, httpx.Response(200, json=sandbox_json())])
+    assert cx.get(SID).id == SID
+    assert get.call_count == 2
+
+
+def test_an_in_progress_first_attempt_gets_a_longer_wait_than_a_passing_failure() -> None:
+    assert [in_progress_backoff(n) for n in (1, 2, 3, 4)] == [2.0, 4.0, 8.0, MAX_DELAY]
+
+
+def test_start_retries_a_volume_still_being_released(api: respx.MockRouter, cx: Convox) -> None:
+    api.get(SB).mock(
+        side_effect=[
+            httpx.Response(200, json=sandbox_json("stopped")),
+            httpx.Response(200, json=sandbox_json()),
+        ]
+    )
+    start = api.post(f"{SB}/start").mock(
+        side_effect=[
+            httpx.Response(
+                503, json=error_json("volume_busy", "retry shortly"), headers={"Retry-After": "5"}
+            ),
+            httpx.Response(202, json=sandbox_json("creating")),
+        ]
+    )
+    cx.get(SID).start()
+    assert start.call_count == 2
+
+
+def test_create_waits_for_its_own_first_attempt(api: respx.MockRouter, cx: Convox) -> None:
+    create = api.post("/apis/v1/sandboxes").mock(
+        side_effect=[
+            httpx.Response(409, json=error_json("idempotency_in_progress", "still running")),
+            httpx.Response(201, json=sandbox_json()),
+        ]
+    )
+    cx.create()
+    keys = {c.request.headers["Idempotency-Key"] for c in create.calls}
+    assert create.call_count == 2
+    assert len(keys) == 1, "the same key is what returns the first attempt's result"
+
+
+def test_other_conflicts_are_not_retried(api: respx.MockRouter, cx: Convox) -> None:
+    create = api.post("/apis/v1/sandboxes").respond(409, json=error_json("sandbox_name_taken", "taken"))
+    with pytest.raises(ConvoxAPIError):
+        cx.create()
+    assert create.call_count == 1
 
 
 def test_create_timeout_and_error_state(api: respx.MockRouter, cx: Convox) -> None:
@@ -211,9 +293,13 @@ def test_get_list_and_targets(api: respx.MockRouter, cx: Convox) -> None:
         },
     )
     older = {k: v for k, v in target.items() if k != "max_resources"}
-    api.get("/apis/v1/targets").respond(200, json={"items": [target, older]})
+    open_network = conform(
+        "Target", {**target, "id": "r-1", "kind": "rack", "isolation": "none", "runtime_class": ""}
+    )
+    api.get("/apis/v1/targets").respond(200, json={"items": [target, older, open_network]})
     targets = cx.list_targets()
     assert targets[0].isolation == "hardened"
+    assert targets[2].isolation == "none", "a rack without network isolation says so"
     assert targets[0].max_resources is not None
     assert targets[0].max_resources.cpu == 8
     assert targets[1].max_resources is None, "older consoles don't send max_resources"

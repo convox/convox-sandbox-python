@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "convox-sandbox"
 version = "0.1.0"
-description = "Isolated sandboxes for AI agents on Convox Cloud machines and your own racks"
+description = "Isolated sandboxes for AI agents on your own Convox racks"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"

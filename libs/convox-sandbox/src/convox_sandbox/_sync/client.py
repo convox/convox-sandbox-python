@@ -106,6 +106,7 @@ class Convox:
         """Create a sandbox and wait until it is started.
 
         A retried request carries the same Idempotency-Key, so a network retry never creates a second sandbox.
+        A create that still times out may have made the sandbox: ``get()`` it by name before creating again.
 
         An :class:`Image` is built the first time it is used on a target and cached as a snapshot named after
         its contents; later sandboxes from the same ``Image`` skip the build. ``timeout`` covers builds too.
@@ -187,7 +188,11 @@ class Convox:
         sandbox._update(response.json())
 
     def start(self, sandbox: Sandbox, timeout: float = 60) -> None:
-        """Start a stopped or archived sandbox and wait until it is started."""
+        """Start a stopped or archived sandbox and wait until it is started.
+
+        Right after an archive the target may still be releasing the sandbox's volume. The server answers
+        ``volume_busy`` and this call waits and retries; if it still raises, the sandbox kept its state.
+        """
         response = self._http.request(
             "POST",
             f"/apis/v1/sandboxes/{quote(sandbox.id, safe='')}/start",
@@ -222,7 +227,7 @@ class Convox:
         self._wait(sandbox, {SandboxState.ARCHIVED, SandboxState.DESTROYED}, timeout)
 
     def list_targets(self) -> builtins.list[Target]:
-        """List the cloud machines and racks sandboxes can run on."""
+        """List the racks sandboxes can run on."""
         response = self._http.request("GET", "/apis/v1/targets", retry=True)
         return _targets.validate_python(response.json()["items"])
 
