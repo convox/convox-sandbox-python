@@ -28,7 +28,7 @@ Most code ports with a rename.
 | sandbox metrics (`convox.sandbox.cpu.utilization`, ...) | `sandbox.get_metrics()` (needs the agent) |
 | webhooks configured in the dashboard | `cx.webhooks.create(url, events)`; verify with `convox_sandbox.webhooks.verify_signature` ([webhooks](webhooks.md)) |
 | Daytona MCP server | `pip install 'convox-sandbox[mcp]'`; `convox-sandbox mcp` ([MCP](mcp.md)) |
-| `@daytonaio/sdk` | `@convox/sandbox` (core lifecycle, process and files) |
+| `@daytonaio/sdk` | `@convox-dev/sandbox` (core lifecycle, process and files) |
 | secrets injected by the proxy | `cx.secrets.create(name, value, hosts)`, then `secrets=[name]` at create ([secrets](secrets.md)) |
 | `domain_allow_list` | same name, a list of domains (`*.example.com` for subdomains) |
 

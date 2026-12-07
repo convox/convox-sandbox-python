@@ -1,12 +1,12 @@
 # Vercel AI SDK
 
 ```bash
-npm install @convox/sandbox ai @ai-sdk/openai zod
+npm install @convox-dev/sandbox ai @ai-sdk/openai zod
 ```
 
 ```ts
 import { openai } from "@ai-sdk/openai";
-import { Convox } from "@convox/sandbox";
+import { Convox } from "@convox-dev/sandbox";
 import { generateText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 
