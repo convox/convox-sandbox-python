@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 import respx
-from convox_sandbox import AsyncConvox
+from convox_sandbox import AsyncConvox, ConvoxConfig
 from convox_sandbox._cli import main
 
 from .conftest import API, SB, SID, file_info_json, ndjson, sandbox_json
@@ -175,3 +175,26 @@ async def test_tools_only_touch_their_own_sandboxes(api: respx.MockRouter, acx: 
         listed = await session.call_tool("list_sandboxes", {})
     ids = [s["id"] for s in listed.structuredContent["result"]]  # type: ignore[index]
     assert ids == [SID]
+
+
+async def test_server_closes_the_client_it_made_and_no_other(
+    api: respx.MockRouter, acx: AsyncConvox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.post("/apis/v1/sandboxes").respond(201, json=sandbox_json())
+    api.get(SB).respond(200, json=sandbox_json())
+    closed: list[AsyncConvox] = []
+    close = AsyncConvox.close
+
+    async def record(self: AsyncConvox) -> None:
+        closed.append(self)
+        await close(self)
+
+    monkeypatch.setattr(AsyncConvox, "close", record)
+
+    await call(create_server(client=acx, all_sandboxes=True), "create_sandbox", {})
+    assert closed == []
+
+    config = ConvoxConfig(deploy_key="k", api_url=API, target="m-1")
+    await call(create_server(config, all_sandboxes=True), "create_sandbox", {})
+    assert len(closed) == 1
+    assert closed[0] is not acx
