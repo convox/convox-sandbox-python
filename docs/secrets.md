@@ -86,7 +86,7 @@ sandbox = cx.create(
 | `GITHUB` | git over HTTPS, release downloads |
 
 `combine()` drops duplicates and refuses more than 50 hosts. The JavaScript SDK has the same lists as
-`network` in `@convox/sandbox`.
+`network` in `@convox-dev/sandbox`.
 
 **Prefer installing at build time.** Allow-listed downloads go through the console, which is fine for a few
 packages and slow for large installs. Put dependencies in an `Image` (builds have open network access), then run

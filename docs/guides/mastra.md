@@ -1,14 +1,14 @@
 # Mastra
 
 ```bash
-npm install @convox/sandbox @mastra/core zod
+npm install @convox-dev/sandbox @mastra/core zod
 ```
 
 ```ts
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { openai } from "@ai-sdk/openai";
-import { Convox, type Sandbox } from "@convox/sandbox";
+import { Convox, type Sandbox } from "@convox-dev/sandbox";
 import { z } from "zod";
 
 function sandboxTools(sandbox: Sandbox) {
