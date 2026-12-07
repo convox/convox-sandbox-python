@@ -48,5 +48,12 @@ CONVOX_DEPLOY_KEY=... CONVOX_API_URL=... CONVOX_TARGET=<rack> uv run pytest -m i
 
 ### Releasing
 
-A `convox-sandbox-v*` or `langchain-convox-v*` tag publishes that package to PyPI through trusted publishing
-(no API tokens) with build attestations.
+Publishing a GitHub Release uploads a package to PyPI through trusted publishing (no API tokens), with build
+attestations. The release tag picks the package and must match the version in its `pyproject.toml`:
+
+| Release tag | Publishes |
+|---|---|
+| `vX.Y.Z` | `convox-sandbox` from `libs/convox-sandbox` |
+| `langchain-convox-vX.Y.Z` | `langchain-convox` from `libs/langchain-convox` |
+
+Bump the version in `pyproject.toml` first. A version that is already on PyPI cannot be uploaded again.
