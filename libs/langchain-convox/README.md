@@ -2,7 +2,7 @@
 
 [Convox Sandboxes](https://pypi.org/project/convox-sandbox/) as a sandbox backend for LangChain
 [Deep Agents](https://github.com/langchain-ai/deepagents). The agent's shell commands and file tools run in an
-isolated sandbox on your Convox Cloud machine or your own Convox rack.
+isolated sandbox on your own Convox rack.
 
 ```bash
 pip install langchain-convox

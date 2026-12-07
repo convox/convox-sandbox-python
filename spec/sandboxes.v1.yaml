@@ -3,7 +3,7 @@ info:
   title: Convox Sandboxes API
   version: 1.0.0
   description: |
-    Isolated Linux sandboxes on Convox Cloud machines and customer racks. Authenticate with a Convox deploy key
+    Isolated Linux sandboxes on your Convox racks. Authenticate with a Convox deploy key
     that has a role granting sandbox access, sent as the X-Deploy-Token header. Deploy keys without a role get
     403 roleless_deploy_key. Every error uses the Error envelope.
 servers:
@@ -25,8 +25,10 @@ paths:
         "201": { $ref: "#/components/responses/Sandbox" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
     get:
       operationId: listSandboxes
       parameters:
@@ -59,11 +61,15 @@ paths:
       - $ref: "#/components/parameters/SandboxId"
     post:
       operationId: startSandbox
+      description: >-
+        Answers 503 volume_busy with a Retry-After header while the target is still releasing the volume the
+        sandbox had before it was archived. The sandbox keeps its state, so the same start can be sent again.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
         "202": { $ref: "#/components/responses/Sandbox" }
         "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /apis/v1/sandboxes/{id}/stop:
     parameters:
       - $ref: "#/components/parameters/SandboxId"
@@ -658,7 +664,9 @@ paths:
                 branch: { type: string }
                 commit_id: { type: string }
                 username: { type: string }
-                password: { type: string }
+                password:
+                  type: string
+                  description: Used for this call and not stored in the repository. Code running in the sandbox can read it during the call, so pass a token scoped to this repository.
       responses:
         "200": { $ref: "#/components/responses/GitPath" }
         "400": { $ref: "#/components/responses/Error" }
@@ -1153,7 +1161,7 @@ paths:
       operationId: listTargets
       responses:
         "200":
-          description: Cloud machines and enabled racks
+          description: Enabled racks
           content:
             application/json:
               schema:
@@ -1167,8 +1175,8 @@ paths:
       description: >-
         Registers an HTTPS endpoint for sandbox and snapshot events. The signing secret is returned only here.
         Each delivery carries X-Convox-Signature "t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>".
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        The response is never replayed, so a request that may have been received is not sent again blindly:
+        list the webhooks first.
       requestBody:
         required: true
         content:
@@ -1388,7 +1396,7 @@ components:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      description: Replays the first response for 24 hours; a concurrent duplicate gets 409 idempotency_in_progress
+      description: Replays the first successful response for 24 hours; an error releases the key, and a concurrent duplicate gets 409 idempotency_in_progress
       schema: { type: string }
   requestBodies:
     GitRemote:
@@ -1402,7 +1410,9 @@ components:
             properties:
               path: { type: string }
               username: { type: string }
-              password: { type: string }
+              password:
+                type: string
+                description: Used for this call and not stored in the repository. Code running in the sandbox can read it during the call, so pass a token scoped to this repository.
     GitBranch:
       required: true
       content:
@@ -1504,7 +1514,9 @@ components:
                 command_not_found, command_finished, snapshots_unavailable, snapshot_not_found,
                 snapshot_name_taken, snapshot_not_ready, snapshot_failed, builtin_snapshot,
                 invalid_name, invalid_context, context_too_large, no_build, build_not_started,
-                warm_pools_unavailable, warm_pool_not_found, warm_pool_exists, warm_limit
+                warm_pools_unavailable, warm_pool_not_found, warm_pool_exists, warm_limit, volume_busy,
+                network_limits_unavailable, invalid_resources, invalid_network, host_app_conflict,
+                egress_unavailable, webhooks_unavailable
             message: { type: string }
             request_id: { type: string }
     GitStatus:
@@ -1585,7 +1597,7 @@ components:
       additionalProperties: false
       properties:
         name: { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$" }
-        target: { type: string, description: Cloud machine id or name, or rack id }
+        target: { type: string, description: Rack id }
         image: { type: string, description: Pinned tag or digest; latest, stable and lts are rejected }
         snapshot: { type: string, description: Snapshot id or name, built-in or the organization's. Mutually exclusive with image }
         language: { type: string, enum: [python, javascript, typescript] }
@@ -1596,7 +1608,7 @@ components:
             cpu: { type: integer, minimum: 1, maximum: 16, description: "vCPU, default 1; the target sets the maximum (see Target.max_resources, 4 unless raised)" }
             memory: { type: integer, minimum: 1, maximum: 64, description: "GiB, default 1; the target sets the maximum (8 unless raised)" }
             disk: { type: integer, minimum: 1, maximum: 100, description: "GiB, default 3; the target sets the maximum (10 unless raised)" }
-            gpu: { type: integer, minimum: 0, maximum: 8 }
+            gpu: { type: integer, minimum: 0, maximum: 8, description: "Not available yet: a value above 0 is refused with invalid_resources" }
         env_vars: { type: object, additionalProperties: { type: string } }
         labels: { type: object, additionalProperties: { type: string } }
         public: { type: boolean }
@@ -1715,12 +1727,12 @@ components:
         name: { type: string }
         enabled: { type: boolean }
         default: { type: boolean }
-        isolation: { type: string, enum: [hardened, standard] }
+        isolation: { type: string, enum: [none, standard, hardened], description: "none means the rack applies no network policy to sandboxes: network_policy_enable is not true on the rack, or it is not an AWS rack." }
         runtime_class: { type: string }
         max_concurrent: { type: integer }
         max_resources:
           type: object
-          description: The largest sandbox this target accepts. Racks default to 4 vCPU, 8 GiB and 10 GiB unless an admin raises them; a Cloud machine allows up to its own size.
+          description: The largest sandbox this target accepts. Racks default to 4 vCPU, 8 GiB and 10 GiB unless an admin raises them.
           required: [cpu, memory, disk]
           properties:
             cpu: { type: integer, description: vCPU }
@@ -1903,7 +1915,7 @@ components:
             cpu: { type: integer, minimum: 1, maximum: 16, description: "vCPU, default 1; the target sets the maximum (see Target.max_resources, 4 unless raised)" }
             memory: { type: integer, minimum: 1, maximum: 64, description: "GiB, default 1; the target sets the maximum (8 unless raised)" }
             disk: { type: integer, minimum: 1, maximum: 100, description: "GiB, default 3; the target sets the maximum (10 unless raised)" }
-            gpu: { type: integer, minimum: 0, maximum: 8 }
+            gpu: { type: integer, minimum: 0, maximum: 8, description: "Not available yet: a value above 0 is refused with invalid_resources" }
         min: { type: integer, minimum: 0 }
         max: { type: integer, minimum: 1, description: Defaults to min }
         max_age_minutes: { type: integer, minimum: 10, description: Unclaimed sandboxes older than this are replaced. Defaults to 1440 }

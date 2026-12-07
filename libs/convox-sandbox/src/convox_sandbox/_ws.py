@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import TYPE_CHECKING
 
 from websockets.asyncio.client import connect as async_connect
@@ -59,6 +60,12 @@ class Closed(Exception):  # noqa: N818
     """The websocket closed."""
 
 
+# websockets logs every handshake header at DEBUG, and one of them is the deploy key. This logger never
+# reports DEBUG as enabled, whatever the application's logging is set to.
+_handshake_log = logging.getLogger("convox_sandbox.websocket")
+_handshake_log.setLevel(logging.INFO)
+
+
 class AsyncWebSocket:
     """An open websocket. ``recv`` returns bytes for binary frames and str for text frames."""
 
@@ -77,6 +84,7 @@ class AsyncWebSocket:
                 open_timeout=config.request_timeout,
                 max_size=MAX_FRAME,
                 compression=None,
+                logger=_handshake_log,
             )
         except InvalidStatus as exc:
             raise _handshake_error(exc) from exc
@@ -126,6 +134,7 @@ class WebSocket:
                 open_timeout=config.request_timeout,
                 max_size=MAX_FRAME,
                 compression=None,
+                logger=_handshake_log,
             )
         except InvalidStatus as exc:
             raise _handshake_error(exc) from exc

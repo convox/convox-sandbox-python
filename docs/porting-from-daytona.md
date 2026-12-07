@@ -10,7 +10,7 @@ Most code ports with a rename.
 | `DaytonaConfig(api_key=..., api_url=..., target=...)` | `ConvoxConfig(deploy_key=..., api_url=..., target=...)` |
 | `DAYTONA_API_KEY` | `CONVOX_DEPLOY_KEY` (a deploy key with Sandbox access) |
 | `DAYTONA_API_URL` | `CONVOX_API_URL` (defaults to `https://console.convox.com`) |
-| `DAYTONA_TARGET` (a region) | `CONVOX_TARGET` (a Convox Cloud machine or rack id) |
+| `DAYTONA_TARGET` (a region) | `CONVOX_TARGET` (a rack id) |
 | `DaytonaError` | `ConvoxError` |
 | `CreateSandboxFromImageParams`, `CreateSandboxFromSnapshotParams`, `Resources`, `CodeRunParams` | same names |
 | `sandbox.process.exec`, `sandbox.process.code_run` | same |
@@ -36,8 +36,7 @@ Defaults match Daytona: 1 vCPU / 1 GiB / 3 GiB (max 4 / 8 / 10), auto-stop after
 disabled (`0` deletes on stop), `create(timeout=60)`, language `python`.
 
 **Bigger sandboxes.** On your own rack, an admin can raise the maximum in the rack's Sandboxes card (up to
-16 vCPU / 64 GiB / 100 GiB). A Cloud machine allows one sandbox up to the machine's own size. Check
-`cx.list_targets()[i].max_resources`. Java and .NET builds usually need `Resources(cpu=2, memory=4, disk=10)`.
+16 vCPU / 64 GiB / 100 GiB). Check `cx.list_targets()[i].max_resources`. Java and .NET builds usually need `Resources(cpu=2, memory=4, disk=10)`.
 A request bigger than any node can hold fails after the start timeout (10 minutes by default), with the
 scheduler's reason in `error_reason`.
 
@@ -79,7 +78,8 @@ scheduler's reason in `error_reason`.
   `Image` you build; other images get `requires_sandbox_agent`.
   - A `PtyHandle` delivers output to `on_data` while `wait()` runs, or returns it from `read()`; there is no
     background reader thread. Its connection replays the terminal's recent output, so reconnecting shows the screen.
-  - Git credentials are used for one call and never stored in the repository.
+  - Git credentials are used for one call and never stored in the repository. Code running in the sandbox can
+    read them while the call runs, so pass a token scoped to that repository.
   - Preview URLs look like `https://3000-<sandbox id>.<preview domain>`; signed ones put a token where the id is.
   - SSH has no gateway hostname. `create_ssh_access()` installs your `public_key` (or generates a key pair and
     returns `private_key` once) and returns a `command` that tunnels through `convox sandbox proxy`. From a shell,
@@ -93,5 +93,5 @@ scheduler's reason in `error_reason`.
 - **Secrets are substituted in HTTPS request headers only**, to the hosts listed for each secret
   ([secrets](secrets.md)).
 - **Not yet available:** Daytona's shared volumes (`daytona.volume`), the stateful interpreter and chart capture.
-- **Targets, not regions.** A target is one of your Convox Cloud machines (isolated with gVisor) or a rack your
-  organization enabled for sandboxes (standard containers). `Convox().list_targets()` shows them.
+- **Targets, not regions.** A target is a rack your organization enabled for sandboxes.
+  `Convox().list_targets()` shows them, with the [isolation](isolation.md) each one gives.

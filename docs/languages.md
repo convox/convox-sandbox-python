@@ -8,10 +8,12 @@ from convox_sandbox import Convox, CreateSandboxFromSnapshotParams, Resources
 from langchain_convox import ConvoxSandbox
 from deepagents import create_deep_agent
 
-sb = Convox().create(CreateSandboxFromSnapshotParams(
-    snapshot="convox-go",
-    resources=Resources(cpu=2, memory=4, disk=10),
-))
+sb = Convox().create(
+    CreateSandboxFromSnapshotParams(
+        snapshot="convox-go",
+        resources=Resources(cpu=2, memory=4, disk=10),
+    )
+)
 agent = create_deep_agent(model=model, backend=ConvoxSandbox(sandbox=sb))
 agent.invoke({"messages": [{"role": "user", "content": "write a Go web server with tests and run them"}]})
 ```
@@ -35,7 +37,7 @@ agent.invoke({"messages": [{"role": "user", "content": "write a Go web server wi
 | `convox-universal` | all of the above | for agents that don't know the language up front |
 | `convox-base` | Debian, Python 3.11 | build your own on top |
 
-The new snapshots ship with sandbox image version 0.3.0 and appear once your console uses it.
+The new snapshots ship with sandbox image version 0.3.1 and appear once your console uses it.
 
 Every language snapshot also has:
 - Python 3 with `uv`, so an agent's helper scripts and Deep Agents' file tools work;

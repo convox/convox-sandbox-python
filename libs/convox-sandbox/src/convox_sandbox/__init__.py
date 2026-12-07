@@ -1,4 +1,4 @@
-"""Convox Sandboxes: isolated Linux sandboxes for AI agents, on Convox Cloud machines and your own racks.
+"""Convox Sandboxes: isolated Linux sandboxes for AI agents, on your own Convox racks.
 
 Example:
     >>> from convox_sandbox import Convox

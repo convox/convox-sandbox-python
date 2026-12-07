@@ -266,11 +266,16 @@ def test_warm_pool_serves_creates_and_refills(cx: Convox) -> None:
     except ConvoxNotFoundError:
         pytest.skip("warm pools are not enabled on this console")
     sandboxes: list[Sandbox] = []
-    try:
-        deadline = time.monotonic() + 300
+
+    def wait_until_warm(what: str) -> None:
+        # Each fill gets its own time: a refill can wait on a new node while the cluster scales up.
+        deadline = time.monotonic() + 600
         while cx.warm_pools.get(pool.id).warm < 2:
-            assert time.monotonic() < deadline, "the pool never filled"
+            assert time.monotonic() < deadline, f"the pool never {what}"
             time.sleep(0.5)
+
+    try:
+        wait_until_warm("filled")
         for i in range(3):
             started = time.monotonic()
             sb = cx.create(
@@ -283,9 +288,7 @@ def test_warm_pool_serves_creates_and_refills(cx: Convox) -> None:
             assert sb.state is SandboxState.STARTED
             assert took < 1.5, f"create {i} took {took:.2f}s"
             assert sb.process.exec("echo ok").result == "ok\n"
-            while cx.warm_pools.get(pool.id).warm < 2:
-                assert time.monotonic() < deadline, "the pool never refilled"
-                time.sleep(0.2)
+            wait_until_warm("refilled")
     finally:
         for sb in sandboxes:
             sb.delete()

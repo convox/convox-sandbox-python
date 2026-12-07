@@ -35,8 +35,10 @@ def _sockets(socket_enabled: Any) -> None:
 @pytest.fixture(scope="session")
 def live(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, str]]:
     if os.environ.get("CONVOX_DEPLOY_KEY"):
+        if not os.environ.get("CONVOX_API_URL"):
+            pytest.skip("set CONVOX_API_URL with CONVOX_DEPLOY_KEY; the suite has no default API URL")
         yield {
-            "url": os.environ.get("CONVOX_API_URL", "https://console.convox.com"),
+            "url": os.environ["CONVOX_API_URL"],
             "deploy_key": os.environ["CONVOX_DEPLOY_KEY"],
             "roleless_key": os.environ.get("CONVOX_ROLELESS_KEY", ""),
             "target": os.environ.get("CONVOX_TARGET", ""),

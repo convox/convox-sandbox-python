@@ -1,12 +1,22 @@
 from __future__ import annotations
 
 import io
+import logging
 import tarfile
 
 import httpx
 import pytest
-from convox_sandbox import ConvoxAPIError, ConvoxError, ConvoxRateLimitError
-from convox_sandbox._async._http import raise_for_error
+import respx
+from convox_sandbox import (
+    Convox,
+    ConvoxAPIError,
+    ConvoxConfig,
+    ConvoxError,
+    ConvoxRateLimitError,
+    ConvoxTimeoutError,
+    _ws,
+)
+from convox_sandbox._async._http import _loggable, raise_for_error
 from convox_sandbox._retry import MAX_DELAY, backoff, parse_retry_after
 from convox_sandbox._tar import read_download_tar
 
@@ -79,3 +89,38 @@ def test_download_tar_resolves_hard_links() -> None:
     )
     assert len(got_manifest) == 2
     assert members["l"] == b"same", "a hard-linked member reads as its target's content"
+
+
+def test_debug_log_paths_carry_no_access_tokens() -> None:
+    sb = "/apis/v1/sandboxes/sb-1"
+    assert _loggable(f"{sb}/ssh-access/tok-123") == f"{sb}/ssh-access/[redacted]"
+    assert (
+        _loggable(f"{sb}/ports/3000/signed-preview-url/tok-123")
+        == f"{sb}/ports/3000/signed-preview-url/[redacted]"
+    )
+    assert _loggable(f"{sb}/ssh-access") == f"{sb}/ssh-access"
+    assert _loggable(sb) == sb
+
+
+def test_a_token_in_the_path_reaches_neither_the_debug_log_nor_a_timeout_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def timeout(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    cx = Convox(ConvoxConfig(deploy_key="dk-test", api_url="https://api.test", max_retries=0))
+    with respx.mock(base_url="https://api.test") as router, caplog.at_level("DEBUG", logger="convox_sandbox"):
+        router.get("/apis/v1/sandboxes/sb-1/ssh-access/tok-123").mock(side_effect=timeout)
+        with pytest.raises(ConvoxTimeoutError) as exc:
+            cx._http.request("GET", "/apis/v1/sandboxes/sb-1/ssh-access/tok-123")
+    assert "tok-123" not in str(exc.value)
+    assert "tok-123" not in caplog.text
+    assert "ssh-access/[redacted]" in caplog.text
+
+
+def test_the_websocket_handshake_is_never_logged() -> None:
+    logging.getLogger().setLevel(logging.DEBUG)
+    try:
+        assert not _ws._handshake_log.isEnabledFor(logging.DEBUG), "the handshake headers hold the deploy key"
+    finally:
+        logging.getLogger().setLevel(logging.WARNING)

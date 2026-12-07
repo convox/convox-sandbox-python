@@ -12,6 +12,7 @@ Configuration comes from the usual environment variables (``CONVOX_DEPLOY_KEY``,
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Literal
 
 from convox_sandbox._async.client import AsyncConvox
@@ -22,6 +23,8 @@ from convox_sandbox._models import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
     from mcp.server.fastmcp import FastMCP
 
     from convox_sandbox._async.sandbox import AsyncSandbox
@@ -55,6 +58,7 @@ class _Tools:
     ) -> None:
         self._config = config
         self._client = client
+        self._made: AsyncConvox | None = None
         self._all = all_sandboxes
         self._own: set[str] = set()
 
@@ -70,8 +74,14 @@ class _Tools:
 
     def _cx(self) -> AsyncConvox:
         if self._client is None:
-            self._client = AsyncConvox(self._config)
+            self._client = self._made = AsyncConvox(self._config)
         return self._client
+
+    async def close(self) -> None:
+        """Close the client this server made. One passed in stays open for its owner."""
+        if self._made is not None:
+            await self._made.close()
+            self._client = self._made = None
 
     async def create_sandbox(  # noqa: PLR0917 - MCP tools take keyword arguments
         self,
@@ -217,8 +227,16 @@ def create_server(
         msg = "the MCP server needs the extra: pip install 'convox-sandbox[mcp]'"
         raise ImportError(msg) from exc
 
-    server = FastMCP("convox-sandbox", instructions=INSTRUCTIONS)
     tools = _Tools(config, client, all_sandboxes=all_sandboxes)
+
+    @asynccontextmanager
+    async def lifespan(_server: FastMCP) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            await tools.close()
+
+    server = FastMCP("convox-sandbox", instructions=INSTRUCTIONS, lifespan=lifespan)
     for name in TOOLS:
         server.add_tool(getattr(tools, name), name=name)
     return server

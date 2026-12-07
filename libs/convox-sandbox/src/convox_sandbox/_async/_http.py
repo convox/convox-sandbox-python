@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -15,7 +16,14 @@ from convox_sandbox._errors import (
     ConvoxTimeoutError,
     error_for_status,
 )
-from convox_sandbox._retry import RETRY_STATUSES, backoff, parse_retry_after
+from convox_sandbox._retry import (
+    IN_PROGRESS_CODE,
+    RETRY_CODES,
+    RETRY_STATUSES,
+    backoff,
+    in_progress_backoff,
+    parse_retry_after,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -23,6 +31,32 @@ if TYPE_CHECKING:
     from convox_sandbox._config import ResolvedConfig
 
 logger = logging.getLogger("convox_sandbox")
+
+_TOKEN_IN_PATH = re.compile(r"/(ssh-access|signed-preview-url)/[^/?]+")
+
+
+def _loggable(path: str) -> str:
+    """Return the path with access tokens removed, for log lines."""
+    return _TOKEN_IN_PATH.sub(r"/\1/[redacted]", path)
+
+
+def _error_code(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    err = body.get("error") if isinstance(body, dict) else None
+    return str(err.get("code") or "") if isinstance(err, dict) else ""
+
+
+def _retry_delay(response: httpx.Response, attempt: int) -> float | None:
+    """Seconds to wait before sending the request again, or None when it should not be sent again."""
+    code = _error_code(response)
+    if response.status_code == 409:  # noqa: PLR2004
+        return in_progress_backoff(attempt) if code == IN_PROGRESS_CODE else None
+    if response.status_code in RETRY_STATUSES and code in RETRY_CODES:
+        return backoff(attempt, parse_retry_after(response.headers.get("Retry-After")))
+    return None
 
 
 def raise_for_error(response: httpx.Response) -> None:
@@ -103,7 +137,7 @@ class AsyncHttp:
         """
         attempts = (self._config.max_retries if retry else 0) + 1
         for attempt in range(1, attempts + 1):
-            logger.debug("%s %s attempt=%d", method, path, attempt)
+            logger.debug("%s %s attempt=%d", method, _loggable(path), attempt)
             try:
                 response = await self._get_client().request(
                     method, path, params=params, json=json, content=content, headers=headers
@@ -113,15 +147,16 @@ class AsyncHttp:
                 if attempt < attempts:
                     await asyncio.sleep(backoff(attempt))
                     continue
-                raise ConvoxTimeoutError(f"{method} {path} timed out") from exc
+                raise ConvoxTimeoutError(f"{method} {_loggable(path)} timed out") from exc
             except httpx.TransportError as exc:
                 if attempt < attempts:
                     await asyncio.sleep(backoff(attempt))
                     continue
                 raise ConvoxConnectionError(f"could not reach {self._config.api_url}: {exc}") from exc
 
-            if response.status_code in RETRY_STATUSES and attempt < attempts:
-                await asyncio.sleep(backoff(attempt, parse_retry_after(response.headers.get("Retry-After"))))
+            delay = _retry_delay(response, attempt)
+            if delay is not None and attempt < attempts:
+                await asyncio.sleep(delay)
                 continue
             raise_for_error(response)
             return response
@@ -149,7 +184,7 @@ class AsyncHttp:
         try:
             response = await self._get_client().send(request, stream=True)
         except httpx.TimeoutException as exc:
-            raise ConvoxTimeoutError(f"{method} {path} timed out") from exc
+            raise ConvoxTimeoutError(f"{method} {_loggable(path)} timed out") from exc
         except httpx.TransportError as exc:
             raise ConvoxConnectionError(f"could not reach {self._config.api_url}: {exc}") from exc
         try:

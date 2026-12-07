@@ -42,19 +42,17 @@ class WebhookService:
         events: builtins.list[WebhookEvent] | None = None,
         description: str | None = None,
     ) -> WebhookInfo:
-        """Register ``url`` for ``events``, or every event. The ``secret`` is returned only here."""
+        """Register ``url`` for ``events``, or every event. The ``secret`` is returned only here.
+
+        The request is sent once. If it times out, the webhook may exist with a secret you never saw:
+        ``list()`` and ``delete()`` the one for this ``url`` before creating again.
+        """
         body: dict[str, Any] = {"url": url}
         if events is not None:
             body["events"] = events
         if description is not None:
             body["description"] = description
-        response = self._http.request(
-            "POST",
-            "/apis/v1/webhooks",
-            json=body,
-            headers={"Idempotency-Key": str(uuid.uuid4())},
-            retry=True,
-        )
+        response = self._http.request("POST", "/apis/v1/webhooks", json=body)
         return WebhookInfo.model_validate(response.json())
 
     def list(self) -> builtins.list[WebhookInfo]:

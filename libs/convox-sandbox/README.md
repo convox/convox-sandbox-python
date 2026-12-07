@@ -1,6 +1,6 @@
 # convox-sandbox
 
-Isolated Linux sandboxes for AI agents, running on your Convox Cloud machines or your own Convox racks.
+Isolated Linux sandboxes for AI agents, running on your own Convox racks.
 
 ```bash
 pip install convox-sandbox
@@ -65,7 +65,7 @@ async with AsyncConvox() as cx, await cx.create() as sandbox:
 - Sandboxes stop after 15 minutes without activity (`auto_stop_interval`, 0 disables).
 - `create` retries safely: every create carries an `Idempotency-Key`, so a network retry never makes a second
   sandbox. Commands are never retried.
-- On Convox Cloud, sandboxes run under gVisor on dedicated nodes with no sandbox-to-sandbox networking.
-  Customer racks run standard containers and must be enabled by an organization admin.
+- A rack runs sandboxes once an organization admin enables it. Sandboxes are standard containers unless the
+  rack is given a runtime class such as gVisor; see [isolation](https://github.com/convox/convox-sandbox-python/blob/master/docs/isolation.md).
 
-See [porting from Daytona](https://github.com/convox/convox-sandbox-python/blob/main/docs/porting-from-daytona.md).
+See [porting from Daytona](https://github.com/convox/convox-sandbox-python/blob/master/docs/porting-from-daytona.md).

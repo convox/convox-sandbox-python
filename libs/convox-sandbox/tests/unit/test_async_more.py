@@ -37,7 +37,7 @@ async def started(api: respx.MockRouter, acx: AsyncConvox) -> AsyncSandbox:
 async def test_async_lifecycle_and_properties(api: respx.MockRouter, acx: AsyncConvox) -> None:
     sb = await started(api, acx)
     assert (sb.name, sb.target, sb.cpu, sb.memory, sb.disk, sb.labels) == ("agent", "m-1", 1, 1, 3, {})
-    assert sb.image.endswith("python-3.12-0.1.0")
+    assert sb.image.endswith("python-3.12-0.3.1")
     assert sb.created_at.year == 2026
     assert sb.error_reason is None
     assert "agent" in repr(sb)

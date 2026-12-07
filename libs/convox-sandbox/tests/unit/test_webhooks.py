@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 import respx
-from convox_sandbox import AsyncConvox, Convox
+from convox_sandbox import AsyncConvox, Convox, ConvoxAPIError
 from convox_sandbox.webhooks import WebhookSignatureError, sign, verify_signature
 
 from .conftest import API, conform
@@ -69,7 +69,6 @@ def test_webhook_crud(api: respx.MockRouter) -> None:
         "events": ["sandbox.state.updated"],
         "description": "ci",
     }
-    assert create.calls.last.request.headers["Idempotency-Key"]
     assert hook.secret == "whsec_abc"  # noqa: S105
     assert [h.id for h in cx.webhooks.list()] == [HOOK]
     assert cx.webhooks.get(HOOK).secret is None
@@ -77,6 +76,17 @@ def test_webhook_crud(api: respx.MockRouter) -> None:
     assert json.loads(patch.calls.last.request.content) == {"enabled": False, "events": []}
     cx.webhooks.delete(HOOK)
     assert delete.called
+
+
+def test_webhook_create_is_sent_once(api: respx.MockRouter) -> None:
+    cx = Convox(deploy_key="k", api_url=API)
+    create = api.post("/apis/v1/webhooks").respond(502, text="bad gateway")
+    with pytest.raises(ConvoxAPIError):
+        cx.webhooks.create("https://example.com/hook")
+    assert create.call_count == 1, (
+        "the console never replays this response, so a retry could add a second webhook"
+    )
+    assert "Idempotency-Key" not in create.calls[0].request.headers
 
 
 async def test_webhook_deliveries_async(api: respx.MockRouter) -> None:

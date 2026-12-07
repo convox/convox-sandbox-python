@@ -2,7 +2,13 @@
 
 Sandboxes run code you didn't write: an agent's commands, a user's script. This page covers what protects the
 rest of your rack from that code, and how to make it stronger. `cx.list_targets()` reports each target's
-`isolation` as `standard` or `hardened`.
+`isolation`:
+
+| Value | Meaning |
+|---|---|
+| `none` | The rack does not isolate sandbox networking: `network_policy_enable` is off, the rack is not on AWS, or the Console holds no parameters for the rack and cannot tell. A runtime class does not change this. |
+| `standard` | Network isolation is on and sandboxes are regular containers. |
+| `hardened` | Network isolation is on and sandboxes run under the target's runtime class. |
 
 ## What every sandbox gets
 
@@ -17,9 +23,12 @@ rest of your rack from that code, and how to make it stronger. `cx.list_targets(
 | CPU, memory and disk limits | A sandbox can't starve its node; filling its disk evicts only that sandbox. |
 | Network limits (optional) | `network_block_all`, `network_allow_list` (CIDRs) or `domain_allow_list`. |
 
-The network rows need `network_policy_enable=true` on the rack.
+> **Warning:** the three network rows apply only on a rack with `network_policy_enable=true`. On a rack where
+> it is off, a sandbox still starts, and it can reach other pods, the rack API, your VPC and (unless
+> `pod_imds_block_enabled` is on) the instance metadata endpoint. Such a rack reports `isolation: none`, and
+> the Console shows the same warning on the rack's sandbox settings.
 
-## Standard isolation (customer racks, by default)
+## Standard isolation (racks with `network_policy_enable=true`)
 
 Sandboxes are regular containers (runc) and share the node's kernel. A kernel exploit could escape to the
 node, and from there reach whatever else runs on it. That's fine for code you mostly trust, such as your own
@@ -62,8 +71,9 @@ and syscall-heavy work is slower.
    The nodes boot with a pinned, checksum-verified gVisor release. The rack creates the `gvisor` RuntimeClass and allows
    it for sandboxes; you don't need to set `sandbox_runtime_classes`.
 2. In the rack's **Sandboxes** card, set **Runtime class** to `gvisor` and save. The save checks the rack allows it.
-   The card then shows **Hardened isolation**, and the target reports `isolation: hardened`. The runtime class places
-   sandboxes on the gVisor nodes itself, so no node labels are needed.
+   On a rack with `network_policy_enable=true` the card then shows **Hardened isolation**, and the target reports
+   `isolation: hardened`; without it the target still reports `none`. The runtime class places sandboxes on the
+   gVisor nodes itself, so no node labels are needed.
 
 If a node can't download gVisor when it boots, it still joins the rack, but gvisor sandboxes fail to start on it.
 They never fall back to standard containers.
@@ -72,5 +82,4 @@ Running sandboxes keep their runtime until they restart.
 
 ## Cloud machines
 
-Sandboxes on Convox Cloud machines are always hardened: they run under gVisor on a dedicated, tainted node pool,
-with all of the protections above.
+Sandboxes on Convox Cloud machines are not available yet.

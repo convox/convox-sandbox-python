@@ -75,7 +75,7 @@ class Sandbox:
 
     @property
     def target(self) -> str:
-        """The cloud machine or rack the sandbox runs on."""
+        """The rack the sandbox runs on."""
         return self._info.target
 
     @property

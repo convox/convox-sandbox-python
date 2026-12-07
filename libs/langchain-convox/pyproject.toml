@@ -7,7 +7,7 @@ name = "langchain-convox"
 version = "0.1.0"
 description = "Convox Sandboxes as a LangChain Deep Agents sandbox backend"
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [{ name = "Convox" }]
 keywords = ["langchain", "deepagents", "convox", "sandbox"]

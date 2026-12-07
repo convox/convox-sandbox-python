@@ -32,7 +32,7 @@ class Git:
         self._http = http
         self._path = f"/apis/v1/sandboxes/{quote(sandbox_id, safe='')}/toolbox/git"
 
-    def clone(  # noqa: PLR0917 - positional like Daytona's clone
+    def clone(  # noqa: PLR0917
         self,
         url: str,
         path: str,
@@ -41,7 +41,11 @@ class Git:
         username: str | None = None,
         password: str | None = None,
     ) -> None:
-        """Clone ``url`` into ``path``, optionally at a branch or a detached commit."""
+        """Clone ``url`` into ``path``, optionally at a branch or a detached commit.
+
+        ``username`` and ``password`` are used for this call and not stored in the repository. Code running in
+        the sandbox can read them while the call runs, so pass a token scoped to this repository.
+        """
         body: dict[str, Any] = {"url": url, "path": path}
         if branch:
             body["branch"] = branch
@@ -73,11 +77,19 @@ class Git:
         return GitCommitResponse.model_validate(response.json())
 
     def push(self, path: str, username: str | None = None, password: str | None = None) -> None:
-        """Push the current branch, setting its upstream on ``origin`` when it has none."""
+        """Push the current branch, setting its upstream on ``origin`` when it has none.
+
+        ``username`` and ``password`` are used for this call and not stored in the repository. Code running in
+        the sandbox can read them while the call runs, so pass a token scoped to this repository.
+        """
         self._http.request("POST", f"{self._path}/push", json=_creds({"path": path}, username, password))
 
     def pull(self, path: str, username: str | None = None, password: str | None = None) -> None:
-        """Pull the current branch's upstream (merge, never rebase)."""
+        """Pull the current branch's upstream (merge, never rebase).
+
+        ``username`` and ``password`` are used for this call and not stored in the repository. Code running in
+        the sandbox can read them while the call runs, so pass a token scoped to this repository.
+        """
         self._http.request("POST", f"{self._path}/pull", json=_creds({"path": path}, username, password))
 
     def branches(self, path: str) -> ListBranchResponse:
